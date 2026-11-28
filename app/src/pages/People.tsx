@@ -156,6 +156,13 @@ function PersonForm({ person, onClose, onSaved }: { person: Person | null; onClo
         if (!/^[6-9][0-9]{9}$/.test(phone)) throw new Error('Enter a 10-digit mobile number.');
         if (!/^[0-9]{6}$/.test(pin)) throw new Error('Set a 6-digit PIN for their first sign-in.');
         await callAdmin({ action: 'create', phone, pin, full_name: name.trim(), role, extra_language: lang || null, location_ids: locs });
+        if (posDuty || openDuty) {
+          const { data: np } = await supabase.from('profiles').select('id').eq('phone', phone).maybeSingle();
+          if (np?.id) {
+            if (posDuty) await supabase.from('duty_people').upsert({ duty: 'pos_closing', profile_id: np.id });
+            if (openDuty) await supabase.from('duty_people').upsert({ duty: 'opening_staff', profile_id: np.id });
+          }
+        }
         toast(`${name.trim()} can now sign in`);
         onSaved({ name: name.trim(), phone, lang, pin }); return;
       } else {
@@ -206,8 +213,8 @@ function PersonForm({ person, onClose, onSaved }: { person: Person | null; onClo
       {person && person.photo && <button className="btn secondary" style={{ justifySelf: 'start' }} onClick={async () => { await supabase.rpc('clear_photo', { p_user: person.id }); toast('Photo cleared. They will take a new one.'); onSaved(); }}>Clear photo so they retake it</button>}
       {person && <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />Can sign in</label>}
       {person && <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={gasDuty} onChange={(e) => setGasDuty(e.target.checked)} /><span>Weighs the gas cylinders at night<span className="small muted" style={{ display: 'block' }}>They will see the cylinders issued to their counters on their phone.</span></span></label>}
-      {person && !['owner', 'manager', 'closing_staff'].includes(role) && <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={posDuty} onChange={(e) => setPosDuty(e.target.checked)} /><span>Can do POS closing<span className="small muted" style={{ display: 'block' }}>They can do the daily closing on the POS computer, as well as their own work.</span></span></label>}
-      {person && !['owner', 'manager', 'closing_staff'].includes(role) && <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={openDuty} onChange={(e) => setOpenDuty(e.target.checked)} /><span>Opening staff<span className="small muted" style={{ display: 'block' }}>They can be given the morning petty cash float, and see the Petty cash received screen. They can also have counters.</span></span></label>}
+      {!['owner', 'manager'].includes(role) && <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={posDuty} onChange={(e) => setPosDuty(e.target.checked)} /><span>Can do POS closing<span className="small muted" style={{ display: 'block' }}>They can do the daily closing on the POS computer, as well as their own work.</span></span></label>}
+      {role !== 'owner' && <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={openDuty} onChange={(e) => setOpenDuty(e.target.checked)} /><span>Opening staff<span className="small muted" style={{ display: 'block' }}>They can be given the morning petty cash float, and see the Petty cash received screen. They can also have counters.</span></span></label>}
       {error && <p className="banner bad" role="alert">{error}</p>}
       {person && person.role !== 'owner' && isOwnerMe && (
         <div className="card" style={{ display: 'grid', gap: 8 }}>
