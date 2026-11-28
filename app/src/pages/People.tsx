@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { errText } from '../lib/format';
-import { LANGUAGES, ROLE_LABEL, type Profile, type Role } from '../lib/types';
+import { ROLE_LABEL, type Profile, type Role } from '../lib/types';
 import { Sheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import type { Signup } from '../lib/types';
+import '../people.css';
 
 // Gravy is a stock shelf, not a counter people work at. Hidden here; existing assignments stay so the gravy closing count keeps working.
 const GRAVY_SHELF = 13;
-interface Person extends Profile { profile_locations: { location_id: number }[]; first_login_at?: string | null; last_seen_at?: string | null; invited_at?: string | null }
-interface InviteTarget { name: string; phone: string; lang: string; pin: string }
+interface Person extends Profile { profile_locations: { location_id: number }[]; first_login_at?: string | null; last_seen_at?: string | null; invited_at?: string | null; team?: string | null; job_title?: string | null }
+interface InviteTarget { name: string; phone: string; lang: string; pin: string; again?: boolean }
 
 const dshort = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const tshort = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -23,11 +24,11 @@ function presence(p: Person): { tone: 'on' | 'seen' | 'wait' | 'none'; label: st
   if (p.invited_at) return { tone: 'wait', label: `Invited ${dshort(p.invited_at)}` };
   return { tone: 'none', label: 'Not invited' };
 }
-const LIGHT: Record<string, string> = { on: '#1F9D55', seen: '#9AD3B0', wait: '#E8A317', none: '#C9CDCB' };
 
 function inviteText(t: InviteTarget): string {
   const first = t.name.trim().split(' ')[0];
   const link = window.location.origin;
+  if (t.again && t.lang !== 'hi') return `Hi ${first}, here is your new PIN for Compass, the Single Teas app.\n\nOpen this link: ${link}\n\nSign in with your mobile number ${t.phone}. Your new PIN is ${t.pin}.`;
   if (t.lang === 'hi') {
     return `नमस्ते ${first}, Compass में आपका स्वागत है। यह Single Teas का ऐप है।\n\nइस लिंक को खोलें: ${link}\n\nअपने मोबाइल नंबर ${t.phone} से साइन इन करें${t.pin ? `। आपका PIN है ${t.pin}` : ' और अपना PIN डालें'}।\n\nटिप: ब्राउज़र के मेनू में Add to Home Screen दबाएँ, ताकि यह ऐप की तरह खुले।`;
   }
@@ -59,81 +60,222 @@ async function callAdmin(body: Record<string, unknown>) {
   return data;
 }
 
+type TeamKey = 'boh' | 'foh' | 'manager' | 'store' | 'other';
+const TEAMS: Record<TeamKey, { n: string; jobs: string[]; codes: string[] }> = {
+  boh: { n: 'BoH', jobs: ['Chef', 'KST'], codes: ['indian', 'south_indian', 'tandoor', 'continental', 'snacks', 'snacks_production', 'staff_food', 'snacks_frozen', 'kitchen_general'] },
+  foh: { n: 'FoH', jobs: ['Captain', 'Steward', 'Stewardess', 'KST', 'Juice Barista', 'Tea Barista'], codes: ['hot_brew', 'cold_bev', 'pickup', 'foh_general'] },
+  manager: { n: 'Manager', jobs: ['Manager'], codes: [] },
+  store: { n: 'Store Manager', jobs: ['Store Manager'], codes: [] },
+  other: { n: 'Other', jobs: [], codes: [] }
+};
+const SHARED_CODES = ['party_order', 'general_supplies', 'gas_bank', 'home'];
+const OTHER_ROLES: Role[] = ['closing_staff', 'closing', 'accounts'];
+const RESP = [
+  { duty: 'indents', n: 'Indents', d: 'Orders what the counter needs from the store', sees: 'Indents' },
+  { duty: 'closing_stock', n: 'Closing stock', d: 'Counts what is left at the end of the day', sees: 'Closing stock count' },
+  { duty: 'opening_staff', n: 'POS opening', d: 'Takes the morning petty cash float', sees: 'Petty cash received' },
+  { duty: 'pos_closing', n: 'POS closing', d: 'Counts the cash and closes the day', sees: 'Daily closing on the POS computer' },
+  { duty: 'gas_weigh', n: 'LPG', d: 'Weighs and changes the gas cylinders', sees: 'Gas cylinder weighing' }
+];
+const TEAM_SEES: Record<TeamKey, string[]> = {
+  boh: ['Their own station'], foh: ['Their own counter or area'],
+  manager: ['Everything for the day to day', 'People, Notices, Rules', 'POS Daily Closing, Petty cash'],
+  store: ['Store, receiving and stock', 'Buying and vendors', 'Petty cash'], other: []
+};
+function teamOf(p: { role: Role; team?: string | null }): TeamKey | null {
+  if (p.role === 'owner' || p.role === 'manager') return 'manager';
+  if (p.role === 'store') return 'store';
+  if (p.role === 'department') return p.team === 'boh' || p.team === 'foh' ? p.team : null;
+  return 'other';
+}
+const daysSince = (iso: string | null | undefined) => (iso ? (Date.now() - new Date(iso).getTime()) / 86400000 : 999);
+
 export function People() {
   const { profile, locations } = useSession();
+  const toast = useToast();
   const [rows, setRows] = useState<Person[]>([]);
+  const [duties, setDuties] = useState<Record<string, string[]>>({});
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
   const [myPin, setMyPin] = useState(false);
   const [invite, setInvite] = useState<InviteTarget | null>(null);
+  const [flt, setFlt] = useState<'all' | 'online' | 'invited' | 'new' | 'away'>('all');
+  const [q, setQ] = useState('');
   const isOwner = profile?.role === 'owner';
 
   async function load() {
     const { data } = await supabase.from('profiles').select('*, profile_locations(location_id)').order('role').order('full_name');
     setRows((data as Person[]) ?? []);
+    const d = await supabase.from('duty_people').select('duty, profile_id');
+    const m: Record<string, string[]> = {};
+    for (const r of (d.data as { duty: string; profile_id: string }[]) ?? []) (m[r.profile_id] ??= []).push(r.duty);
+    setDuties(m);
   }
   useEffect(() => { load(); }, []);
   const locName = (id: number) => locations.find((l) => l.id === id)?.name ?? '';
 
+  // A fresh code every time, so nobody has to think of one. It goes straight into the WhatsApp message.
+  async function inviteWithNewPin(p: Person, again = false) {
+    if (!p.phone) return;
+    const pin = newCode();
+    try { await callAdmin({ action: 'reset_pin', user_id: p.id, pin }); }
+    catch (e) { toast(errText(e)); return; }
+    setInvite({ name: p.full_name, phone: p.phone, lang: p.extra_language ?? '', pin, again });
+  }
+
+  const active = rows.filter((r) => r.active);
+  const cnt = {
+    all: rows.length,
+    online: active.filter((r) => presence(r).tone === 'on').length,
+    invited: active.filter((r) => presence(r).tone === 'wait').length,
+    new: active.filter((r) => presence(r).tone === 'none' && r.role !== 'owner').length,
+    away: active.filter((r) => r.first_login_at && daysSince(r.last_seen_at) >= 2).length
+  };
+  const keep = (p: Person) => {
+    if (q && !p.full_name.toLowerCase().includes(q.toLowerCase())) return false;
+    const t = presence(p).tone;
+    if (flt === 'online') return p.active && t === 'on';
+    if (flt === 'invited') return p.active && t === 'wait';
+    if (flt === 'new') return p.active && t === 'none' && p.role !== 'owner';
+    if (flt === 'away') return p.active && !!p.first_login_at && daysSince(p.last_seen_at) >= 2;
+    return true;
+  };
+  const groups: TeamKey[] = ['boh', 'foh', 'manager', 'store', 'other'];
+  const nextNew = active.find((r) => presence(r).tone === 'none' && r.role !== 'owner' && r.phone);
+
+  if (editing && isOwner) {
+    return <PersonPage person={editing === 'new' ? null : editing} onClose={() => setEditing(null)}
+      onSaved={(t) => { setEditing(null); void load(); if (t) setInvite(t); }}
+      onInvite={(p, again) => void inviteWithNewPin(p, again)} />;
+  }
+
   return (
-    <>
+    <div className="pp">
       <div className="pagehead">
         <div><p className="label">Team</p><h1>People</h1></div>
-        {isOwner && <button className="btn primary" onClick={() => setEditing('new')}><Icon name="plus" />Add person</button>}
+        <div className="pp-row">
+          <input className="pp-search" placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
+          {isOwner && <button className="btn primary" onClick={() => setEditing('new')}><Icon name="plus" />Add person</button>}
+        </div>
       </div>
       {isOwner && <SignupApprovals onChanged={load} />}
-      {rows.length > 0 && (() => { const act = rows.filter((r) => r.active); const joined = act.filter((r) => r.first_login_at).length; const now = act.filter((r) => presence(r).tone === 'on').length; const wait = act.filter((r) => !r.first_login_at && r.invited_at).length; const none = act.filter((r) => !r.first_login_at && !r.invited_at).length; return <p className="small"><b>{act.length}</b> people, <b>{joined}</b> signed in, <b>{now}</b> active now{wait ? <>, <b>{wait}</b> invited and not yet in</> : null}{none ? <>, <b>{none}</b> not invited yet</> : null}.</p>; })()}
-      <p className="muted">Staff sign in with their mobile number and a 6-digit PIN. Each person sees only their own area. New people can join themselves at the Join page and wait here for your approval.</p>
-      <div className="tablewrap">
-        <table>
-          <thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Works at</th><th>Extra language</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.id} className={isOwner && p.role !== 'owner' ? 'click' : ''} onClick={() => isOwner && p.role !== 'owner' && setEditing(p)}>
-                <td className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>{p.photo ? <img src={p.photo} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} /> : <span className="avatar">{(p.full_name || '?')[0]}</span>}<strong>{p.full_name || p.email}</strong></td>
-                <td className="num small">{p.phone ?? '—'}</td>
-                <td>{ROLE_LABEL[p.role]}</td>
-                <td className="small">{p.profile_locations.filter((l) => l.location_id !== GRAVY_SHELF).map((l) => locName(l.location_id)).join(', ') || (p.role === 'closing_staff' ? 'POS' : '—')}</td>
-                <td className="small">{p.extra_language ? LANGUAGES[p.extra_language] ?? p.extra_language : '—'}</td>
-                <td>{!p.active ? <span className="chip off">No access</span> : (() => { const st = presence(p); return <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }} title={st.label}><span aria-hidden style={{ width: 11, height: 11, borderRadius: '50%', background: LIGHT[st.tone], boxShadow: st.tone === 'on' ? '0 0 0 4px rgba(31,157,85,.2)' : 'none', flex: 'none' }} /><span className="small">{st.label}</span></span>; })()}</td>
-                <td className="row" style={{ gap: 6, flexWrap: 'nowrap', justifyContent: 'flex-end' }}>{isOwner && (p.role === 'owner' ? <button className="btn secondary" onClick={(e) => { e.stopPropagation(); setMyPin(true); }}>Change my PIN</button> : <>
-                  {p.first_login_at ? <span className="small muted">Joined {dshort(p.first_login_at)}</span> : <button className="btn secondary" disabled={!p.phone} onClick={(e) => { e.stopPropagation(); setInvite({ name: p.full_name, phone: p.phone ?? '', lang: p.extra_language ?? '', pin: '' }); }}>{p.invited_at ? 'Send again' : 'Invite'}</button>}
-                  <button className="btn secondary" onClick={(e) => { e.stopPropagation(); setEditing(p); }}>Edit</button></>)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="pp-strip">
+        <span className="pp-sp" />
+        {([['all', 'All', cnt.all], ['online', 'Online', cnt.online], ['invited', 'Invited', cnt.invited], ['new', 'Not invited', cnt.new], ['away', 'Away 2+ days', cnt.away]] as const).map(([k, l, n]) =>
+          <button key={k} className={'pp-pill' + (flt === k ? ' on' : '')} onClick={() => setFlt(k)}>{l} <b>{n}</b></button>)}
       </div>
-      {invite && <InviteSheet target={invite} onClose={() => setInvite(null)} onSent={() => { setInvite(null); load(); }} />}
+      {isOwner && cnt.new > 0 && nextNew && (
+        <div className="pp-note"><span>{cnt.new} {cnt.new > 1 ? 'people have' : 'person has'} not been invited yet.</span><button className="pp-btn p" onClick={() => void inviteWithNewPin(nextNew)}>Invite {nextNew.full_name.split(' ')[0]} on WhatsApp</button></div>
+      )}
+      <div className="pp-card">
+        {groups.map((g) => {
+          const ps = rows.filter((r) => (teamOf(r) ?? 'other') === g && keep(r));
+          if (!ps.length) return null;
+          return (
+            <div key={g}>
+              <div className="pp-tg"><span>{TEAMS[g].n}</span><span>{ps.length}</span></div>
+              {ps.map((p) => {
+                const st = presence(p);
+                const mine = duties[p.id] ?? [];
+                const places = p.profile_locations.filter((l) => l.location_id !== GRAVY_SHELF).map((l) => locName(l.location_id)).join(', ') || (p.role === 'closing_staff' ? 'POS' : '');
+                const edit = isOwner && p.role !== 'owner';
+                return (
+                  <div key={p.id} className="pp-rw" onClick={() => edit && setEditing(p)} style={edit ? undefined : { cursor: 'default' }}>
+                    <div><span className="pp-nm">{p.full_name}</span><span className="pp-jb">{p.job_title || ROLE_LABEL[p.role]}</span></div>
+                    <div className="pp-pl">{places}</div>
+                    <div className="pp-rs">{RESP.filter((r) => mine.includes(r.duty)).map((r) => <span key={r.duty} className="pp-chip g">{r.n}</span>)}</div>
+                    <div className="pp-stt">{!p.active ? <span className="pp-chip r">Switched off</span> : st.tone === 'on' ? <><span className="pp-dot on" />Online now</> : st.tone === 'seen' ? <><span className="pp-dot" /><span style={{ color: 'var(--ink-3)' }}>{st.label}</span></> : st.tone === 'wait' ? <span className="pp-chip a">{st.label}</span> : <span className="pp-chip">Not invited yet</span>}</div>
+                    <div className="pp-ac">{edit && p.active && !p.first_login_at && p.phone && <button className={'pp-btn' + (st.tone === 'none' ? ' p' : '')} onClick={(e) => { e.stopPropagation(); void inviteWithNewPin(p); }}>{st.tone === 'wait' ? 'Resend' : 'Invite'}</button>}</div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+        {!rows.some(keep) && <div style={{ padding: 24, textAlign: 'center', color: 'var(--ink-3)' }}>No one matches.</div>}
+      </div>
+      {isOwner && <p className="small muted" style={{ marginTop: 10 }}>Click a person to change their team, job, where they work or what they look after. <button className="btn quiet" onClick={() => setMyPin(true)}>Change my PIN</button></p>}
+      {invite && <InviteSheet target={invite} onClose={() => setInvite(null)} onSent={() => { setInvite(null); void load(); }} />}
       {myPin && <MyPin onClose={() => setMyPin(false)} />}
-      {editing && <PersonForm person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); load(); if (t) setInvite(t); }} />}
-    </>
+    </div>
   );
 }
 
-function PersonForm({ person, onClose, onSaved }: { person: Person | null; onClose: () => void; onSaved: (t?: InviteTarget) => void }) {
-  const { locations, profile: me } = useSession();
-  const isOwnerMe = me?.role === 'owner';
+function PersonPage({ person, onClose, onSaved, onInvite }: { person: Person | null; onClose: () => void; onSaved: (t?: InviteTarget) => void; onInvite: (p: Person, again: boolean) => void }) {
+  const { locations } = useSession();
   const toast = useToast();
   const [name, setName] = useState(person?.full_name ?? '');
   const [phone, setPhone] = useState(person?.phone ?? '');
-  const [role, setRole] = useState<Role>(person?.role ?? 'department');
+  const [team, setTeam] = useState<TeamKey | null>(person ? teamOf(person) : null);
+  const [otherRole, setOtherRole] = useState<Role>(person && ['closing', 'closing_staff', 'accounts'].includes(person.role) ? person.role : 'closing_staff');
+  const [job, setJob] = useState(person?.job_title ?? '');
   const [lang, setLang] = useState(person?.extra_language ?? '');
   const [locs, setLocs] = useState<number[]>(person?.profile_locations.map((l) => l.location_id) ?? []);
   const [active, setActive] = useState(person?.active ?? true);
-  const [gasDuty, setGasDuty] = useState(false);
-  const [posDuty, setPosDuty] = useState(false);
-  const [openDuty, setOpenDuty] = useState(false);
-  useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).eq('duty', 'opening_staff').then(({ data }) => setOpenDuty(!!data?.length)); }, [person]);
-  useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).eq('duty', 'pos_closing').then(({ data }) => setPosDuty(!!data?.length)); }, [person]);
-  useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).eq('duty', 'gas_weigh').then(({ data }) => setGasDuty(!!data?.length)); }, [person]);
-  const [pin, setPin] = useState('');
+  const [resp, setResp] = useState<string[]>([]);
   const [food, setFood] = useState('');
   const [stay, setStay] = useState('');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { if (!person || !isOwnerMe) return; void supabase.from('staff_package').select('food_monthly, stay_monthly').eq('profile_id', person.id).maybeSingle().then(({ data }) => { const d = data as { food_monthly: number; stay_monthly: number } | null; if (d) { setFood(d.food_monthly ? String(d.food_monthly) : ''); setStay(d.stay_monthly ? String(d.stay_monthly) : ''); } }); }, [person]);
-  const needsLocation = role === 'department';
+  useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).then(({ data }) => setResp(((data as { duty: string }[]) ?? []).map((d) => d.duty))); }, [person]);
+  useEffect(() => { if (!person) return; void supabase.from('staff_package').select('food_monthly, stay_monthly').eq('profile_id', person.id).maybeSingle().then(({ data }) => { const d = data as { food_monthly: number; stay_monthly: number } | null; if (d) { setFood(d.food_monthly ? String(d.food_monthly) : ''); setStay(d.stay_monthly ? String(d.stay_monthly) : ''); } }); }, [person]);
+
+  const T = team ? TEAMS[team] : null;
+  const role: Role = team === 'manager' ? 'manager' : team === 'store' ? 'store' : team === 'other' ? otherRole : 'department';
+  const hasPlaces = team === 'boh' || team === 'foh';
+  const places = hasPlaces ? locations.filter((l) => l.code !== 'gravy' && (T!.codes.includes(l.code) || SHARED_CODES.includes(l.code) || locs.includes(l.id))) : [];
+  const nm = name.trim() || 'This person';
+  const closesAnyway = role === 'manager';
+  const tg = (d: string) => setResp((r) => (r.includes(d) ? r.filter((x) => x !== d) : [...r, d]));
+  const sees = [...new Set([...(team ? TEAM_SEES[team] : []), ...RESP.filter((r) => resp.includes(r.duty)).map((r) => r.sees)])];
+  const st = person ? presence(person) : null;
+
+  function pickTeam(k: TeamKey) {
+    setTeam(k);
+    const jobs = TEAMS[k].jobs;
+    if (!jobs.includes(job)) setJob(jobs.length === 1 ? jobs[0] : '');
+  }
+
+  async function saveDuties(id: string) {
+    for (const r of RESP) {
+      if (resp.includes(r.duty)) { const d = await supabase.from('duty_people').upsert({ duty: r.duty, profile_id: id }); if (d.error) throw d.error; }
+      else { const d = await supabase.from('duty_people').delete().eq('duty', r.duty).eq('profile_id', id); if (d.error) throw d.error; }
+    }
+  }
+
+  async function save(invite: boolean) {
+    setError('');
+    if (!name.trim()) return setError('Please type the name.');
+    if (!person && !/^[6-9][0-9]{9}$/.test(phone)) return setError('Please type a 10 digit mobile number.');
+    if (!team) return setError('Please pick a team.');
+    if (team !== 'other' && !job) return setError('Please pick the job.');
+    if (hasPlaces && locs.length === 0) return setError(`Please pick where ${name.trim()} works.`);
+    setBusy(true);
+    try {
+      const tm = team === 'boh' || team === 'foh' ? team : null;
+      const jt = job || null;
+      if (!person) {
+        const pin = newCode();
+        const res = await callAdmin({ action: 'create', phone, pin, full_name: name.trim(), role, extra_language: lang || null, location_ids: hasPlaces ? locs : [] });
+        const up = await supabase.from('profiles').update({ team: tm, job_title: jt }).eq('id', res.id);
+        if (up.error) throw up.error;
+        await saveDuties(res.id);
+        toast(`${name.trim()} added`);
+        onSaved(invite ? { name: name.trim(), phone, lang, pin } : undefined);
+        return;
+      }
+      const up = await supabase.from('profiles').update({ full_name: name.trim(), role, extra_language: lang || null, active, team: tm, job_title: jt }).eq('id', person.id);
+      if (up.error) throw up.error;
+      const pk = await supabase.rpc('save_package', { p_user: person.id, p_food: Number(food) || 0, p_stay: Number(stay) || 0 }); if (pk.error) throw pk.error;
+      if (hasPlaces) {
+        const del = await supabase.from('profile_locations').delete().eq('profile_id', person.id); if (del.error) throw del.error;
+        if (locs.length) { const ins = await supabase.from('profile_locations').insert(locs.map((l) => ({ profile_id: person.id, location_id: l }))); if (ins.error) throw ins.error; }
+      }
+      await saveDuties(person.id);
+      toast('Saved');
+      onSaved();
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  }
 
   async function remove() {
     if (!person) return;
@@ -141,91 +283,80 @@ function PersonForm({ person, onClose, onSaved }: { person: Person | null; onClo
     try {
       const { data, error } = await supabase.rpc('delete_person', { p_user: person.id });
       if (error) throw error;
-      if (data === 'has_work') { setSure(false); setError(`${person.full_name || 'This person'} has work recorded in Compass (indents, counts or receipts), so they cannot be deleted. Untick "Can sign in" and save to switch them off instead.`); return; }
+      if (data === 'has_work') { setSure(false); setError(`${person.full_name || 'This person'} has work recorded in Compass (indents, counts or receipts), so they cannot be deleted. Press Switch off and save instead.`); return; }
       toast('Person deleted'); onSaved();
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
 
-  async function save() {
-    setError('');
-    if (!name.trim()) return setError('Enter the name.');
-    if (needsLocation && locs.length === 0) return setError('Choose where this person works.');
-    setBusy(true);
-    try {
-      if (!person) {
-        if (!/^[6-9][0-9]{9}$/.test(phone)) throw new Error('Enter a 10-digit mobile number.');
-        if (!/^[0-9]{6}$/.test(pin)) throw new Error('Set a 6-digit PIN for their first sign-in.');
-        await callAdmin({ action: 'create', phone, pin, full_name: name.trim(), role, extra_language: lang || null, location_ids: locs });
-        if (posDuty || openDuty) {
-          const { data: np } = await supabase.from('profiles').select('id').eq('phone', phone).maybeSingle();
-          if (np?.id) {
-            if (posDuty) await supabase.from('duty_people').upsert({ duty: 'pos_closing', profile_id: np.id });
-            if (openDuty) await supabase.from('duty_people').upsert({ duty: 'opening_staff', profile_id: np.id });
-          }
-        }
-        toast(`${name.trim()} can now sign in`);
-        onSaved({ name: name.trim(), phone, lang, pin }); return;
-      } else {
-        const up = await supabase.from('profiles').update({ full_name: name.trim(), role, extra_language: lang || null, active }).eq('id', person.id);
-        if (up.error) throw up.error;
-        const pk = !isOwnerMe ? { error: null } : await supabase.rpc('save_package', { p_user: person.id, p_food: Number(food) || 0, p_stay: Number(stay) || 0 }); if (pk.error) throw pk.error;
-        const del = await supabase.from('profile_locations').delete().eq('profile_id', person.id); if (del.error) throw del.error;
-        if (locs.length) { const ins = await supabase.from('profile_locations').insert(locs.map((l) => ({ profile_id: person.id, location_id: l }))); if (ins.error) throw ins.error; }
-        if (gasDuty) { const d = await supabase.from('duty_people').upsert({ duty: 'gas_weigh', profile_id: person.id }); if (d.error) throw d.error; } else { const d = await supabase.from('duty_people').delete().eq('duty', 'gas_weigh').eq('profile_id', person.id); if (d.error) throw d.error; }
-        if (posDuty) { const d = await supabase.from('duty_people').upsert({ duty: 'pos_closing', profile_id: person.id }); if (d.error) throw d.error; } else { const d = await supabase.from('duty_people').delete().eq('duty', 'pos_closing').eq('profile_id', person.id); if (d.error) throw d.error; }
-        if (openDuty) { const d = await supabase.from('duty_people').upsert({ duty: 'opening_staff', profile_id: person.id }); if (d.error) throw d.error; } else { const d = await supabase.from('duty_people').delete().eq('duty', 'opening_staff').eq('profile_id', person.id); if (d.error) throw d.error; }
-        if (pin) { if (!/^[0-9]{6}$/.test(pin)) throw new Error('A new PIN must be 6 digits.'); await callAdmin({ action: 'reset_pin', user_id: person.id, pin }); }
-        toast('Saved');
-        if (pin && person.phone) { onSaved({ name: name.trim(), phone: person.phone, lang, pin }); return; }
-      }
-      onSaved();
-    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
-  }
-
   return (
-    <Sheet title={person ? person.full_name || 'Edit person' : 'Add person'} onClose={onClose}
-      footer={<><button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : person ? 'Save' : 'Create login'}</button></>}>
-      <div className="form-grid">
-        <label className="field"><span>Name</span><input id="person-name" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field"><span>Mobile number</span><input id="person-phone" className="num" inputMode="numeric" maxLength={10} disabled={!!person} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} /></label>
-        <label className="field"><span>Role</span><select id="person-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>{STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>
-        <label className="field"><span>Screen language</span><select id="person-lang" value={lang} onChange={(e) => setLang(e.target.value)}><option value="">English</option><option value="hi">हिंदी (Hindi)</option></select><span className="small muted">The store always sees English, whatever language they use.</span></label>
+    <div className="pp">
+      <div className="pagehead">
+        <div><p className="label"><button className="btn quiet" style={{ minHeight: 0, padding: 0 }} onClick={onClose}>&larr; People</button></p><h1>{person ? person.full_name : 'Add a person'}</h1></div>
       </div>
-      <fieldset className="card" style={{ display: 'grid', gap: 10 }}>
-        <legend className="label">Works at</legend>
-        {locations.filter((l) => l.code !== 'gravy').map((l) => (
-          <label key={l.id} className="row" style={{ gap: 10 }}>
-            <input type="checkbox" checked={locs.includes(l.id)} onChange={(e) => setLocs((p) => (e.target.checked ? [...p, l.id] : p.filter((x) => x !== l.id)))} />{l.name}
-          </label>
-        ))}
-      </fieldset>
-      {person && person.role !== 'owner' && isOwnerMe && (
-        <fieldset className="card" style={{ display: 'grid', gap: 10 }}>
-          <legend className="label">Cost to the cafe each month (shown only to this person)</legend>
-          <label className="field"><span>Food</span><input className="num" inputMode="decimal" value={food} onChange={(e) => setFood(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0" /></label>
-          <label className="field"><span>Stay</span><input className="num" inputMode="decimal" value={stay} onChange={(e) => setStay(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0" /></label>
-          <span className="small muted">Salary is not stored in Compass. It always shows as XXXXX.</span>
-        </fieldset>
-      )}
-      <label className="field"><span>{person ? 'New PIN (leave empty to keep)' : 'First PIN'}</span>
-        <input id="person-pin" className="num" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="6 digits" />
-        <span className="small muted">After you save, you can send this PIN to them on WhatsApp. It is never shown again.</span></label>
-      {person && person.photo && <button className="btn secondary" style={{ justifySelf: 'start' }} onClick={async () => { await supabase.rpc('clear_photo', { p_user: person.id }); toast('Photo cleared. They will take a new one.'); onSaved(); }}>Clear photo so they retake it</button>}
-      {person && <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />Can sign in</label>}
-      {person && <label className="row" style={{ gap: 10, flexWrap: 'nowrap', alignItems: 'flex-start' }}><input type="checkbox" checked={gasDuty} onChange={(e) => setGasDuty(e.target.checked)} /><span>Weighs the gas cylinders at night<span className="small muted" style={{ display: 'block' }}>They will see the cylinders issued to their counters on their phone.</span></span></label>}
-      {!['owner', 'manager'].includes(role) && <label className="row" style={{ gap: 10, flexWrap: 'nowrap', alignItems: 'flex-start' }}><input type="checkbox" checked={posDuty} onChange={(e) => setPosDuty(e.target.checked)} /><span>Can do POS closing<span className="small muted" style={{ display: 'block' }}>They can do the daily closing on the POS computer, as well as their own work.</span></span></label>}
-      {role !== 'owner' && <label className="row" style={{ gap: 10, flexWrap: 'nowrap', alignItems: 'flex-start' }}><input type="checkbox" checked={openDuty} onChange={(e) => setOpenDuty(e.target.checked)} /><span>Opening staff<span className="small muted" style={{ display: 'block' }}>They can be given the morning petty cash float, and see the Petty cash received screen. They can also have counters.</span></span></label>}
-      {error && <p className="banner bad" role="alert">{error}</p>}
-      {person && person.role !== 'owner' && isOwnerMe && (
-        <div className="card" style={{ display: 'grid', gap: 8 }}>
-          {!sure
-            ? <button className="btn secondary" style={{ justifySelf: 'start', color: '#B3261E' }} onClick={() => setSure(true)}>Delete this person</button>
-            : <><p><b>Delete {person.full_name || 'this person'} for good?</b> Their login and photo are removed. This cannot be undone.</p>
-                <div className="row" style={{ gap: 8 }}><button className="btn secondary" onClick={() => setSure(false)}>No, keep</button><button className="btn primary" style={{ background: '#B3261E' }} disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Yes, delete'}</button></div></>}
-          <span className="small muted">Only people with no work recorded can be deleted. For everyone else, untick "Can sign in" to switch them off.</span>
+      <div className="pp-grid">
+        <div className="pp-card">
+          <div className="pp-fr"><div className="k">Who</div><div>
+            <div className="pp-two">
+              <input className="pp-in" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+              <input className="pp-in" placeholder="Mobile number, 10 digits" inputMode="numeric" maxLength={10} disabled={!!person} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} />
+            </div>
+            {!person && <div className="pp-hint">The PIN is made for you. It goes in the WhatsApp message.</div>}
+          </div></div>
+          <div className="pp-fr"><div className="k">Team</div><div>
+            <div className="tabs">{(['boh', 'foh', 'manager', 'store', 'other'] as TeamKey[]).map((k) => <button key={k} className={team === k ? 'on' : ''} onClick={() => pickTeam(k)}>{TEAMS[k].n}</button>)}</div>
+            {team === 'other' && <div style={{ marginTop: 8 }}><select className="pp-in" value={otherRole} onChange={(e) => setOtherRole(e.target.value as Role)}>{OTHER_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></div>}
+          </div></div>
+          {T && T.jobs.length > 0 && <div className="pp-fr"><div className="k">Job</div><div>
+            <div className="pp-chips">{T.jobs.map((j) => <button key={j} className={'pp-pick' + (job === j ? ' on' : '')} onClick={() => setJob(j)}>{j}</button>)}</div>
+            <div className="pp-hint">A label only. Team and the switches below decide what they can open.</div>
+          </div></div>}
+          {hasPlaces && <div className="pp-fr"><div className="k">Works at</div><div className="pp-chips">{places.map((l) => <button key={l.id} className={'pp-pick' + (locs.includes(l.id) ? ' on' : '')} onClick={() => setLocs((p) => (p.includes(l.id) ? p.filter((x) => x !== l.id) : [...p, l.id]))}>{l.name}</button>)}</div></div>}
+          {team && <div className="pp-fr"><div className="k">Also looks after</div><div className="pp-rs2">
+            {RESP.filter((r) => !(closesAnyway && r.duty === 'pos_closing')).map((r) => <button key={r.duty} className={'pp-rc' + (resp.includes(r.duty) ? ' on' : '')} onClick={() => tg(r.duty)}><span className="pp-sw" /><span><b>{r.n}</b><span className="d">{r.d}</span></span></button>)}
+          </div></div>}
+          {!team && <div className="pp-fr"><div className="k" /><div style={{ color: 'var(--ink-3)' }}>Pick a team to continue.</div></div>}
+          <div className="pp-fr"><div className="k">Screen language</div><div><select className="pp-in" style={{ maxWidth: 240 }} value={lang} onChange={(e) => setLang(e.target.value)}><option value="">English</option><option value="hi">हिंदी (Hindi)</option></select><div className="pp-hint">The store always sees English, whatever language they use.</div></div></div>
+          {person && <div className="pp-fr"><div className="k">Monthly cost</div><div>
+            <div className="pp-two"><input className="pp-in" inputMode="decimal" placeholder="Food" value={food} onChange={(e) => setFood(e.target.value.replace(/[^0-9.]/g, ''))} /><input className="pp-in" inputMode="decimal" placeholder="Stay" value={stay} onChange={(e) => setStay(e.target.value.replace(/[^0-9.]/g, ''))} /></div>
+            <div className="pp-hint">Shown only to this person. Salary is not stored in Compass.</div>
+          </div></div>}
         </div>
-      )}
-    </Sheet>
+        <div className="pp-side">
+          {person && st && (
+            <div className="pp-card pp-pv"><h2>Sign in</h2>
+              <div className="pp-kv"><span>Status</span><span>{!active ? 'Switched off' : st.tone === 'on' ? 'Online now' : st.label}</span><span>Joined</span><span>{person.first_login_at ? dshort(person.first_login_at) : 'Not yet'}</span><span>Mobile</span><span>{person.phone ?? '-'}</span></div>
+              <div className="pp-row">
+                <button className="pp-btn p" disabled={!person.phone} onClick={() => onInvite(person, !!person.first_login_at)}>{person.first_login_at ? 'Send new PIN on WhatsApp' : 'Invite on WhatsApp'}</button>
+                <button className="pp-btn" onClick={() => setActive((a) => !a)}>{active ? 'Switch off' : 'Switch on'}</button>
+                {person.photo && <button className="pp-btn" onClick={async () => { await supabase.rpc('clear_photo', { p_user: person.id }); toast('Photo cleared. They will take a new one.'); }}>Clear photo</button>}
+              </div>
+              {active !== person.active && <div className="pp-hint">Press Save to apply.</div>}
+            </div>
+          )}
+          <div className="pp-card pp-pv"><h2>What {nm} will see</h2>
+            <div className="pp-hint" style={{ marginTop: 0, marginBottom: 5 }}>{T ? `${T.n}${job ? ', ' + job : ''}${hasPlaces && locs.length ? ', ' + locs.map((id) => locations.find((l) => l.id === id)?.name).filter(Boolean).join(', ') : ''}` : 'Pick a team'}</div>
+            <ul>{sees.map((x) => <li key={x}>{x}</li>)}{!sees.length && <li style={{ color: 'var(--ink-3)' }}>Nothing yet</li>}</ul>
+            {resp.includes('pos_closing') && <div className="pp-sum">The 2 AM late closing alert will name this person.</div>}
+            {resp.includes('opening_staff') && <div className="pp-sum">Devid gives the morning petty cash float to this person.</div>}
+          </div>
+          {person && (
+            <div className="pp-card pp-pv">
+              {!sure
+                ? <button className="pp-btn" style={{ color: 'var(--bad)' }} onClick={() => setSure(true)}>Delete this person</button>
+                : <><p style={{ margin: '0 0 8px' }}><b>Delete {person.full_name || 'this person'} for good?</b> Their login and photo are removed. This cannot be undone.</p>
+                    <div className="pp-row"><button className="pp-btn" onClick={() => setSure(false)}>No, keep</button><button className="pp-btn p" style={{ background: 'var(--bad)', borderColor: 'var(--bad)' }} disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Yes, delete'}</button></div></>}
+              <div className="pp-hint">Only people with no work recorded can be deleted. For everyone else, use Switch off.</div>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="pp-bar">
+        <span className="pp-err" role="alert">{error}</span>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        {person ? <button className="btn primary" disabled={busy} onClick={() => void save(false)}>{busy ? 'Saving…' : 'Save'}</button>
+          : <><button className="btn" disabled={busy} onClick={() => void save(false)}>Save, invite later</button><button className="btn primary" disabled={busy} onClick={() => void save(true)}>{busy ? 'Saving…' : 'Save and invite on WhatsApp'}</button></>}
+      </div>
+    </div>
   );
 }
 
@@ -340,9 +471,9 @@ function InviteSheet({ target, onClose, onSent }: { target: InviteTarget; onClos
   return (
     <Sheet title={`Invite ${target.name}`} onClose={onClose}
       footer={<><button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn primary" onClick={() => void send()}>Open WhatsApp</button></>}>
-      <label className="field"><span>PIN to include (optional)</span>
-        <input className="num" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="6 digits, or leave empty" />
-        <span className="small muted">PINs are stored scrambled, so the app cannot look up an old one. To include a PIN, set a new one with Edit first.</span></label>
+      <label className="field"><span>PIN in the message</span>
+        <input className="num" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="6 digits" />
+        <span className="small muted">This PIN was just made for them. Their old PIN no longer works.</span></label>
       <label className="field"><span>Message language</span><select value={lang} onChange={(e) => setLang(e.target.value)}><option value="">English</option><option value="hi">हिंदी (Hindi)</option></select></label>
       <pre className="card small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{msg}</pre>
     </Sheet>
