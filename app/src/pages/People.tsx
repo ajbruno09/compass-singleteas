@@ -289,7 +289,6 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
   const hasPlaces = team === 'boh' || team === 'foh';
   const places = hasPlaces ? locations.filter((l) => l.code !== 'gravy' && (T!.codes.includes(l.code) || SHARED_CODES.includes(l.code) || locs.includes(l.id))) : [];
   const nm = name.trim() || 'This person';
-  const closesAnyway = role === 'manager';
   const tg = (d: string) => setResp((r) => (r.includes(d) ? r.filter((x) => x !== d) : [...r, d]));
   const sees = [...new Set([...(team ? TEAM_SEES[team] : []), ...RESP.filter((r) => resp.includes(r.duty)).map((r) => r.sees)])];
   const st = person ? presence(person) : null;
@@ -378,7 +377,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
           </div></div>}
           {hasPlaces && <div className="pp-fr"><div className="k">Works at</div><div className="pp-chips">{places.map((l) => <button key={l.id} className={'pp-pick' + (locs.includes(l.id) ? ' on' : '')} onClick={() => setLocs((p) => (p.includes(l.id) ? p.filter((x) => x !== l.id) : [...p, l.id]))}>{l.name}</button>)}</div></div>}
           {team && <div className="pp-fr"><div className="k">Also looks after</div><div className="pp-rs2">
-            {RESP.filter((r) => !(closesAnyway && r.duty === 'pos_closing')).map((r) => <button key={r.duty} className={'pp-rc' + (resp.includes(r.duty) ? ' on' : '')} onClick={() => tg(r.duty)}><span className="pp-sw" /><span><b>{r.n}</b><span className="d">{r.d}</span></span></button>)}
+            {RESP.map((r) => <button key={r.duty} className={'pp-rc' + (resp.includes(r.duty) ? ' on' : '')} onClick={() => tg(r.duty)}><span className="pp-sw" /><span><b>{r.n}</b><span className="d">{r.d}</span></span></button>)}
           </div></div>}
           {!team && <div className="pp-fr"><div className="k" /><div style={{ color: 'var(--ink-3)' }}>Pick a team to continue.</div></div>}
           <div className="pp-fr"><div className="k">Screen language</div><div><select className="pp-in" style={{ maxWidth: 240 }} value={lang} onChange={(e) => setLang(e.target.value)}><option value="">English</option><option value="hi">हिंदी (Hindi)</option></select><div className="pp-hint">The store always sees English, whatever language they use.</div></div></div>
