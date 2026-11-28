@@ -46,7 +46,7 @@ export function Login() {
         <div className="in">
           <img src="/logo-mark.png" alt="" width={84} height={84} style={{ borderRadius: 22, boxShadow: "0 0 0 3px rgba(255,255,255,.35)" }} />
           <h1>Compass</h1>
-          <span className="sbadge">SToMS</span>
+          <span className="sbadge">SToMS v{__APP_VERSION__}</span>
           <div className="line" />
           <p className="tag">Operations made simple.</p>
         </div>
