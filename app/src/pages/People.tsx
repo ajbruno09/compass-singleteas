@@ -231,7 +231,7 @@ export function People() {
                 const edit = isOwner && p.role !== 'owner';
                 return (
                   <div key={p.id} className="pp-rw" onClick={() => edit && setEditing(p)} style={edit ? undefined : { cursor: 'default' }}>
-                    <div><span className="pp-nm">{p.full_name}</span><span className="pp-jb">{p.job_title || ROLE_LABEL[p.role]}</span></div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}><Face p={p} size={30} /><span style={{ minWidth: 0 }}><span className="pp-nm">{p.full_name}</span><span className="pp-jb">{p.job_title || ROLE_LABEL[p.role]}</span></span></div>
                     <div className="pp-pl">{places}</div>
                     <div className="pp-rs">{RESP.filter((r) => mine.includes(r.duty)).map((r) => <span key={r.duty} className="pp-chip g">{r.n}</span>)}
                       {covGroups.filter((c) => c.away === p.id).map((c) => <span key={c.key} className={'pp-chip ' + (c.from <= today ? 'a' : '')}>{c.from <= today ? `Away, ${c.cover_name} covering` : `Cover from ${dayLabel(c.from)}`}</span>)}
@@ -251,6 +251,12 @@ export function People() {
       {myPin && <MyPin onClose={() => setMyPin(false)} />}
     </div>
   );
+}
+
+function Face({ p, size }: { p: { full_name: string; photo?: string | null }; size: number }) {
+  return p.photo
+    ? <img src={p.photo} alt="" width={size} height={size} loading="lazy" style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flex: 'none', display: 'block' }} />
+    : <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}>{(p.full_name || '?')[0]}</span>;
 }
 
 function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInvite }: { person: Person | null; covers: CoverGroup[]; people: Person[]; onChanged: () => void; onClose: () => void; onSaved: (t?: InviteTarget) => void; onInvite: (p: Person, again: boolean) => void }) {
@@ -348,7 +354,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
   return (
     <div className="pp">
       <div className="pagehead">
-        <div><p className="label"><button className="btn quiet" style={{ minHeight: 0, padding: 0 }} onClick={onClose}>&larr; People</button></p><h1>{person ? person.full_name : 'Add a person'}</h1></div>
+        <div><p className="label"><button className="btn quiet" style={{ minHeight: 0, padding: 0 }} onClick={onClose}>&larr; People</button></p><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>{person && <Face p={person} size={52} />}<h1>{person ? person.full_name : 'Add a person'}</h1></div></div>
         {person && saved.length > 0 && <button className="btn" style={{ background: 'var(--warn-bg)', color: 'var(--warn)', borderColor: 'var(--warn-line)' }} onClick={() => setCoverOpen(true)}>Cover while away</button>}
       </div>
       {person && covers.filter((c) => c.away === person.id).map((c) => <div key={c.key} className="pp-note" style={{ background: 'var(--warn-bg)', color: 'var(--warn)' }}><span>{c.cover_name} covers {jobNames(c.duties)} from {dayLabel(c.from)} to {dayLabel(c.to)}.</span><button className="pp-btn" onClick={async () => { const r = await supabase.rpc('cover_end', { p_ids: c.ids }); if (r.error) toast(errText(r.error)); else { toast('Cover cancelled.'); onChanged(); } }}>Cancel cover</button></div>)}
