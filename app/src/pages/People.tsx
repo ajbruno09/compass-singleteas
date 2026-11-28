@@ -60,16 +60,16 @@ async function callAdmin(body: Record<string, unknown>) {
   return data;
 }
 
-type TeamKey = 'boh' | 'foh' | 'manager' | 'store' | 'other';
+type TeamKey = 'boh' | 'foh' | 'manager' | 'store' | 'accounts' | 'pos';
 const TEAMS: Record<TeamKey, { n: string; jobs: string[]; codes: string[] }> = {
   boh: { n: 'BoH', jobs: ['Chef', 'KST'], codes: ['indian', 'south_indian', 'tandoor', 'continental', 'snacks', 'snacks_production', 'staff_food', 'snacks_frozen', 'kitchen_general'] },
   foh: { n: 'FoH', jobs: ['Captain', 'Steward', 'Stewardess', 'KST', 'Juice Barista', 'Tea Barista'], codes: ['hot_brew', 'cold_bev', 'pickup', 'foh_general'] },
-  manager: { n: 'Manager', jobs: ['Manager'], codes: [] },
-  store: { n: 'Store Manager', jobs: ['Store Manager'], codes: [] },
-  other: { n: 'Other', jobs: [], codes: [] }
+  manager: { n: 'Management', jobs: ['General Manager', 'Floor Manager', 'Manager'], codes: [] },
+  store: { n: 'Stores', jobs: ['Store Manager', 'Store Keeper'], codes: [] },
+  accounts: { n: 'Accounts', jobs: ['Accounts Manager', 'Accounts Executive'], codes: [] },
+  pos: { n: 'POS and Closing', jobs: ['Cashier', 'Closing Executive'], codes: [] }
 };
 const SHARED_CODES = ['party_order', 'general_supplies', 'gas_bank', 'home'];
-const OTHER_ROLES: Role[] = ['closing_staff', 'closing', 'accounts'];
 const RESP = [
   { duty: 'indents', n: 'Indents', d: 'Orders what the counter needs from the store', sees: 'Indents' },
   { duty: 'closing_stock', n: 'Closing stock', d: 'Counts what is left at the end of the day', sees: 'Closing stock count' },
@@ -80,13 +80,15 @@ const RESP = [
 const TEAM_SEES: Record<TeamKey, string[]> = {
   boh: ['Their own station'], foh: ['Their own counter or area'],
   manager: ['Everything for the day to day', 'People, Notices, Rules', 'POS Daily Closing, Petty cash'],
-  store: ['Store, receiving and stock', 'Buying and vendors', 'Petty cash'], other: []
+  store: ['Store, receiving and stock', 'Buying and vendors', 'Petty cash'],
+  accounts: ['Bills and payments', 'Reports'], pos: ['POS Daily Closing']
 };
 function teamOf(p: { role: Role; team?: string | null }): TeamKey | null {
   if (p.role === 'owner' || p.role === 'manager') return 'manager';
   if (p.role === 'store') return 'store';
   if (p.role === 'department') return p.team === 'boh' || p.team === 'foh' ? p.team : null;
-  return 'other';
+  if (p.role === 'accounts') return 'accounts';
+  return 'pos';
 }
 interface CoverRow { id: string; away: string; cover: string; duty: string; from: string; to: string; note: string | null; away_name: string; cover_name: string }
 interface CoverGroup { key: string; away: string; cover: string; away_name: string; cover_name: string; from: string; to: string; duties: string[]; ids: string[] }
@@ -162,7 +164,7 @@ export function People() {
     if (flt === 'away') return p.active && !!p.first_login_at && daysSince(p.last_seen_at) >= 2;
     return true;
   };
-  const groups: TeamKey[] = ['boh', 'foh', 'manager', 'store', 'other'];
+  const groups: TeamKey[] = ['manager', 'store', 'boh', 'foh', 'accounts', 'pos'];
   const today = bizToday();
   const covGroups = groupCovers(covers);
   async function endCover(ids: string[]) { const r = await supabase.rpc('cover_end', { p_ids: ids }); if (r.error) toast(errText(r.error)); else { toast('Cover ended. The jobs are back with the usual person.'); void load(); } }
@@ -219,7 +221,7 @@ export function People() {
       )}
       {tab === 'list' && <div className="pp-card">
         {groups.map((g) => {
-          const ps = rows.filter((r) => (teamOf(r) ?? 'other') === g && keep(r));
+          const ps = rows.filter((r) => (teamOf(r) ?? 'pos') === g && keep(r));
           if (!ps.length) return null;
           return (
             <div key={g}>
@@ -265,7 +267,6 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
   const [name, setName] = useState(person?.full_name ?? '');
   const [phone, setPhone] = useState(person?.phone ?? '');
   const [team, setTeam] = useState<TeamKey | null>(person ? teamOf(person) : null);
-  const [otherRole, setOtherRole] = useState<Role>(person && ['closing', 'closing_staff', 'accounts'].includes(person.role) ? person.role : 'closing_staff');
   const [job, setJob] = useState(person?.job_title ?? '');
   const [lang, setLang] = useState(person?.extra_language ?? '');
   const [locs, setLocs] = useState<number[]>(person?.profile_locations.map((l) => l.location_id) ?? []);
@@ -284,7 +285,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
   useEffect(() => { if (!person) return; void supabase.from('staff_package').select('food_monthly, stay_monthly').eq('profile_id', person.id).maybeSingle().then(({ data }) => { const d = data as { food_monthly: number; stay_monthly: number } | null; if (d) { setFood(d.food_monthly ? String(d.food_monthly) : ''); setStay(d.stay_monthly ? String(d.stay_monthly) : ''); } }); }, [person]);
 
   const T = team ? TEAMS[team] : null;
-  const role: Role = team === 'manager' ? 'manager' : team === 'store' ? 'store' : team === 'other' ? otherRole : 'department';
+  const role: Role = team === 'manager' ? 'manager' : team === 'store' ? 'store' : team === 'accounts' ? 'accounts' : team === 'pos' ? (person?.role === 'closing' ? 'closing' : 'closing_staff') : 'department';
   const hasPlaces = team === 'boh' || team === 'foh';
   const places = hasPlaces ? locations.filter((l) => l.code !== 'gravy' && (T!.codes.includes(l.code) || SHARED_CODES.includes(l.code) || locs.includes(l.id))) : [];
   const nm = name.trim() || 'This person';
@@ -311,7 +312,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
     if (!name.trim()) return setError('Please type the name.');
     if (!person && !/^[6-9][0-9]{9}$/.test(phone)) return setError('Please type a 10 digit mobile number.');
     if (!team) return setError('Please pick a team.');
-    if (team !== 'other' && !job) return setError('Please pick the job.');
+    if (!job) return setError('Please pick the job.');
     if (hasPlaces && locs.length === 0) return setError(`Please pick where ${name.trim()} works.`);
     setBusy(true);
     try {
@@ -368,11 +369,11 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
             {!person && <div className="pp-hint">The PIN is made for you. It goes in the WhatsApp message.</div>}
           </div></div>
           <div className="pp-fr"><div className="k">Team</div><div>
-            <div className="tabs">{(['boh', 'foh', 'manager', 'store', 'other'] as TeamKey[]).map((k) => <button key={k} className={team === k ? 'on' : ''} onClick={() => pickTeam(k)}>{TEAMS[k].n}</button>)}</div>
-            {team === 'other' && <div style={{ marginTop: 8 }}><select className="pp-in" value={otherRole} onChange={(e) => setOtherRole(e.target.value as Role)}>{OTHER_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></div>}
+            <div className="tabs">{(['manager', 'store', 'boh', 'foh', 'accounts', 'pos'] as TeamKey[]).map((k) => <button key={k} className={team === k ? 'on' : ''} onClick={() => pickTeam(k)}>{TEAMS[k].n}</button>)}</div>
           </div></div>
           {T && T.jobs.length > 0 && <div className="pp-fr"><div className="k">Job</div><div>
             <div className="pp-chips">{T.jobs.map((j) => <button key={j} className={'pp-pick' + (job === j ? ' on' : '')} onClick={() => setJob(j)}>{j}</button>)}</div>
+            <input className="pp-in" style={{ marginTop: 8, maxWidth: 260 }} placeholder="Or type another job title" value={T.jobs.includes(job) ? '' : job} onChange={(e) => setJob(e.target.value)} />
             <div className="pp-hint">A label only. Team and the switches below decide what they can open.</div>
           </div></div>}
           {hasPlaces && <div className="pp-fr"><div className="k">Works at</div><div className="pp-chips">{places.map((l) => <button key={l.id} className={'pp-pick' + (locs.includes(l.id) ? ' on' : '')} onClick={() => setLocs((p) => (p.includes(l.id) ? p.filter((x) => x !== l.id) : [...p, l.id]))}>{l.name}</button>)}</div></div>}
