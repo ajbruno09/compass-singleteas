@@ -68,7 +68,7 @@ const TEAMS: Record<TeamKey, { n: string; jobs: string[]; codes: string[] }> = {
   manager: { n: 'Management', jobs: ['General Manager', 'Floor Manager', 'Manager'], codes: [] },
   store: { n: 'Stores', jobs: ['Store Manager', 'Store Keeper'], codes: [] },
   accounts: { n: 'Accounts', jobs: ['Accounts Manager', 'Accounts Executive'], codes: [] },
-  pos: { n: 'Other logins', jobs: [], codes: [] }
+  pos: { n: 'Closing only', jobs: [], codes: [] }
 };
 const SHARED_CODES = ['party_order', 'general_supplies', 'gas_bank', 'home'];
 const RESP = [
@@ -373,7 +373,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
             {!person && <div className="pp-hint">The PIN is made for you. It goes in the WhatsApp message.</div>}
           </div></div>
           <div className="pp-fr"><div className="k">Team</div><div>
-            <div className="tabs">{(['manager', 'store', 'boh', 'foh', 'accounts', ...(person && teamOf(person) === 'pos' ? ['pos'] : [])] as TeamKey[]).map((k) => <button key={k} className={team === k ? 'on' : ''} onClick={() => pickTeam(k)}>{TEAMS[k].n}</button>)}</div>
+            <div className="tabs">{(['manager', 'store', 'boh', 'foh', 'accounts', 'pos'] as TeamKey[]).map((k) => <button key={k} className={team === k ? 'on' : ''} onClick={() => pickTeam(k)}>{TEAMS[k].n}</button>)}</div>
           </div></div>
           {T && T.jobs.length > 0 && <div className="pp-fr"><div className="k">Job</div><div>
             <div className="pp-chips">{T.jobs.map((j) => <button key={j} className={'pp-pick' + (job === j ? ' on' : '')} onClick={() => setJob(j)}>{j}</button>)}</div>
