@@ -61,6 +61,7 @@ export const NAV: NavItem[] = [
   { to: '/scorecard', label: 'Counter record', icon: 'scale', roles: ['owner', 'manager', 'store'], group: 'Reports' },
   { to: '/schedules', label: 'Weekly offs', icon: 'clock', roles: ['owner', 'manager'], group: 'Team' },
   { to: '/people', label: 'People', icon: 'users', roles: ['owner', 'manager'], group: 'Team' },
+  { to: '/sales-credit', label: 'Sales credit', icon: 'scale', roles: ['owner'], group: 'Team' },
   { to: '/team-usage', label: 'Who uses Compass', icon: 'users', roles: ['owner'], group: 'Team' }
 ];
 

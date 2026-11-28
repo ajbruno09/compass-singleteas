@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { errText } from '../lib/format';
@@ -185,6 +186,7 @@ export function People() {
         <div><p className="label">Team</p><h1>People</h1></div>
         <div className="pp-row">
           <input className="pp-search" placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
+          {isOwner && <Link className="btn secondary" to="/sales-credit">Sales credit</Link>}
           {isOwner && <button className="btn primary" onClick={() => setEditing('new')}><Icon name="plus" />Add person</button>}
         </div>
       </div>
