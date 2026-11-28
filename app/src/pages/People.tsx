@@ -88,6 +88,22 @@ function teamOf(p: { role: Role; team?: string | null }): TeamKey | null {
   if (p.role === 'department') return p.team === 'boh' || p.team === 'foh' ? p.team : null;
   return 'other';
 }
+interface CoverRow { id: string; away: string; cover: string; duty: string; from: string; to: string; note: string | null; away_name: string; cover_name: string }
+interface CoverGroup { key: string; away: string; cover: string; away_name: string; cover_name: string; from: string; to: string; duties: string[]; ids: string[] }
+interface ActRow { at: string; id: string; name: string; what: string }
+const bizToday = () => new Date(Date.now() + 2.5 * 3600e3).toISOString().slice(0, 10); // IST date, day turns over at 3 AM
+const dayLabel = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+function groupCovers(rows: CoverRow[]): CoverGroup[] {
+  const m = new Map<string, CoverGroup>();
+  for (const r of rows) {
+    const k = `${r.away}|${r.cover}|${r.from}|${r.to}`;
+    const g = m.get(k) ?? { key: k, away: r.away, cover: r.cover, away_name: r.away_name, cover_name: r.cover_name, from: r.from, to: r.to, duties: [], ids: [] };
+    g.duties.push(r.duty); g.ids.push(r.id); m.set(k, g);
+  }
+  return [...m.values()];
+}
+const jobNames = (ds: string[]) => RESP.filter((r) => ds.includes(r.duty)).map((r) => r.n).join(', ');
 const daysSince = (iso: string | null | undefined) => (iso ? (Date.now() - new Date(iso).getTime()) / 86400000 : 999);
 
 export function People() {
@@ -100,6 +116,9 @@ export function People() {
   const [invite, setInvite] = useState<InviteTarget | null>(null);
   const [flt, setFlt] = useState<'all' | 'online' | 'invited' | 'new' | 'away'>('all');
   const [q, setQ] = useState('');
+  const [tab, setTab] = useState<'list' | 'who' | 'act'>('list');
+  const [covers, setCovers] = useState<CoverRow[]>([]);
+  const [acts, setActs] = useState<ActRow[]>([]);
   const isOwner = profile?.role === 'owner';
 
   async function load() {
@@ -109,6 +128,10 @@ export function People() {
     const m: Record<string, string[]> = {};
     for (const r of (d.data as { duty: string; profile_id: string }[]) ?? []) (m[r.profile_id] ??= []).push(r.duty);
     setDuties(m);
+    const c = await supabase.rpc('cover_list');
+    setCovers(Array.isArray(c.data) ? (c.data as CoverRow[]) : []);
+    const a = await supabase.rpc('people_activity', { p_limit: 60 });
+    setActs(Array.isArray(a.data) ? (a.data as ActRow[]) : []);
   }
   useEffect(() => { load(); }, []);
   const locName = (id: number) => locations.find((l) => l.id === id)?.name ?? '';
@@ -140,10 +163,13 @@ export function People() {
     return true;
   };
   const groups: TeamKey[] = ['boh', 'foh', 'manager', 'store', 'other'];
+  const today = bizToday();
+  const covGroups = groupCovers(covers);
+  async function endCover(ids: string[]) { const r = await supabase.rpc('cover_end', { p_ids: ids }); if (r.error) toast(errText(r.error)); else { toast('Cover ended. The jobs are back with the usual person.'); void load(); } }
   const nextNew = active.find((r) => presence(r).tone === 'none' && r.role !== 'owner' && r.phone);
 
   if (editing && isOwner) {
-    return <PersonPage person={editing === 'new' ? null : editing} onClose={() => setEditing(null)}
+    return <PersonPage person={editing === 'new' ? null : editing} covers={groupCovers(covers)} people={rows} onChanged={() => void load()} onClose={() => setEditing(null)}
       onSaved={(t) => { setEditing(null); void load(); if (t) setInvite(t); }}
       onInvite={(p, again) => void inviteWithNewPin(p, again)} />;
   }
@@ -159,14 +185,39 @@ export function People() {
       </div>
       {isOwner && <SignupApprovals onChanged={load} />}
       <div className="pp-strip">
+        <div className="tabs"><button className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>Everyone</button><button className={tab === 'who' ? 'on' : ''} onClick={() => setTab('who')}>Who does what</button>{isOwner && <button className={tab === 'act' ? 'on' : ''} onClick={() => setTab('act')}>Activity</button>}</div>
         <span className="pp-sp" />
-        {([['all', 'All', cnt.all], ['online', 'Online', cnt.online], ['invited', 'Invited', cnt.invited], ['new', 'Not invited', cnt.new], ['away', 'Away 2+ days', cnt.away]] as const).map(([k, l, n]) =>
+        {tab === 'list' && ([['all', 'All', cnt.all], ['online', 'Online', cnt.online], ['invited', 'Invited', cnt.invited], ['new', 'Not invited', cnt.new], ['away', 'Away 2+ days', cnt.away]] as const).map(([k, l, n]) =>
           <button key={k} className={'pp-pill' + (flt === k ? ' on' : '')} onClick={() => setFlt(k)}>{l} <b>{n}</b></button>)}
       </div>
-      {isOwner && cnt.new > 0 && nextNew && (
+      {tab === 'list' && groupCovers(covers).filter((g) => g.from <= today && g.to >= today).map((g) => (
+        <div key={g.key} className="pp-note" style={{ background: 'var(--warn-bg)', color: 'var(--warn)' }}><span><b>{g.cover_name}</b> is doing {jobNames(g.duties)} for <b>{g.away_name}</b> until {dayLabel(g.to)}.</span>{isOwner && <button className="pp-btn" onClick={() => void endCover(g.ids)}>End early</button>}</div>
+      ))}
+      {tab === 'list' && isOwner && cnt.new > 0 && nextNew && (
         <div className="pp-note"><span>{cnt.new} {cnt.new > 1 ? 'people have' : 'person has'} not been invited yet.</span><button className="pp-btn p" onClick={() => void inviteWithNewPin(nextNew)}>Invite {nextNew.full_name.split(' ')[0]} on WhatsApp</button></div>
       )}
-      <div className="pp-card">
+      {tab === 'who' && (
+        <div className="pp-card" style={{ overflowX: 'auto' }}>
+          <table>
+            <thead><tr><th>Job</th><th>Doing it today</th><th>Usual person</th></tr></thead>
+            <tbody>{RESP.map((r) => {
+              const usual = rows.filter((p) => p.active && (duties[p.id] ?? []).includes(r.duty));
+              const doing = usual.map((p) => { const c = covGroups.find((g) => g.away === p.id && g.duties.includes(r.duty) && g.from <= today && g.to >= today); return c ? { name: c.cover_name, cover: true } : { name: p.full_name, cover: false }; });
+              return <tr key={r.duty}><td><b>{r.n}</b><div className="small muted">{r.d}</div></td><td>{doing.length ? doing.map((x, i) => <span key={i} className={'pp-chip ' + (x.cover ? 'b' : 'g')}>{x.name}{x.cover ? ' (cover)' : ''}</span>) : <span className="pp-chip r">Nobody yet</span>}</td><td className="muted">{usual.map((p) => p.full_name).join(', ') || '-'}</td></tr>;
+            })}</tbody>
+          </table>
+        </div>
+      )}
+      {tab === 'who' && <p className="small muted" style={{ marginTop: 8 }}>If POS closing is late, the alert goes to whoever does it today.</p>}
+      {tab === 'act' && (
+        <>
+          <div className="pp-strip"><span className="small muted">Online now:</span>{rows.filter((r) => r.active && presence(r).tone === 'on').map((r) => <span key={r.id} className="pp-chip g"><span className="pp-dot on" />{r.full_name}</span>)}{!cnt.online && <span className="small muted">nobody</span>}</div>
+          <div className="pp-card">{acts.length === 0 ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--ink-3)' }}>Nothing yet. It fills as people close the day, accept cash and more.</div> : acts.map((a, i) => (
+            <div key={i} className="pp-rw" style={{ gridTemplateColumns: '28px 1fr auto', cursor: 'default' }}><span className="avatar" style={{ width: 24, height: 24, fontSize: 11 }}>{a.name[0]}</span><span><b>{a.name}</b> <span style={{ color: 'var(--ink-3)' }}>{a.what}</span></span><span className="small muted">{ago(a.at)}</span></div>
+          ))}</div>
+        </>
+      )}
+      {tab === 'list' && <div className="pp-card">
         {groups.map((g) => {
           const ps = rows.filter((r) => (teamOf(r) ?? 'other') === g && keep(r));
           if (!ps.length) return null;
@@ -182,7 +233,9 @@ export function People() {
                   <div key={p.id} className="pp-rw" onClick={() => edit && setEditing(p)} style={edit ? undefined : { cursor: 'default' }}>
                     <div><span className="pp-nm">{p.full_name}</span><span className="pp-jb">{p.job_title || ROLE_LABEL[p.role]}</span></div>
                     <div className="pp-pl">{places}</div>
-                    <div className="pp-rs">{RESP.filter((r) => mine.includes(r.duty)).map((r) => <span key={r.duty} className="pp-chip g">{r.n}</span>)}</div>
+                    <div className="pp-rs">{RESP.filter((r) => mine.includes(r.duty)).map((r) => <span key={r.duty} className="pp-chip g">{r.n}</span>)}
+                      {covGroups.filter((c) => c.away === p.id).map((c) => <span key={c.key} className={'pp-chip ' + (c.from <= today ? 'a' : '')}>{c.from <= today ? `Away, ${c.cover_name} covering` : `Cover from ${dayLabel(c.from)}`}</span>)}
+                      {covGroups.filter((c) => c.cover === p.id && c.from <= today).map((c) => <span key={c.key} className="pp-chip b">Covering {c.away_name}</span>)}</div>
                     <div className="pp-stt">{!p.active ? <span className="pp-chip r">Switched off</span> : st.tone === 'on' ? <><span className="pp-dot on" />Online now</> : st.tone === 'seen' ? <><span className="pp-dot" /><span style={{ color: 'var(--ink-3)' }}>{st.label}</span></> : st.tone === 'wait' ? <span className="pp-chip a">{st.label}</span> : <span className="pp-chip">Not invited yet</span>}</div>
                     <div className="pp-ac">{edit && p.active && !p.first_login_at && p.phone && <button className={'pp-btn' + (st.tone === 'none' ? ' p' : '')} onClick={(e) => { e.stopPropagation(); void inviteWithNewPin(p); }}>{st.tone === 'wait' ? 'Resend' : 'Invite'}</button>}</div>
                   </div>
@@ -192,15 +245,15 @@ export function People() {
           );
         })}
         {!rows.some(keep) && <div style={{ padding: 24, textAlign: 'center', color: 'var(--ink-3)' }}>No one matches.</div>}
-      </div>
-      {isOwner && <p className="small muted" style={{ marginTop: 10 }}>Click a person to change their team, job, where they work or what they look after. <button className="btn quiet" onClick={() => setMyPin(true)}>Change my PIN</button></p>}
+      </div>}
+      {tab === 'list' && isOwner && <p className="small muted" style={{ marginTop: 10 }}>Click a person to change their team, job, where they work or what they look after. <button className="btn quiet" onClick={() => setMyPin(true)}>Change my PIN</button></p>}
       {invite && <InviteSheet target={invite} onClose={() => setInvite(null)} onSent={() => { setInvite(null); void load(); }} />}
       {myPin && <MyPin onClose={() => setMyPin(false)} />}
     </div>
   );
 }
 
-function PersonPage({ person, onClose, onSaved, onInvite }: { person: Person | null; onClose: () => void; onSaved: (t?: InviteTarget) => void; onInvite: (p: Person, again: boolean) => void }) {
+function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInvite }: { person: Person | null; covers: CoverGroup[]; people: Person[]; onChanged: () => void; onClose: () => void; onSaved: (t?: InviteTarget) => void; onInvite: (p: Person, again: boolean) => void }) {
   const { locations } = useSession();
   const toast = useToast();
   const [name, setName] = useState(person?.full_name ?? '');
@@ -212,12 +265,16 @@ function PersonPage({ person, onClose, onSaved, onInvite }: { person: Person | n
   const [locs, setLocs] = useState<number[]>(person?.profile_locations.map((l) => l.location_id) ?? []);
   const [active, setActive] = useState(person?.active ?? true);
   const [resp, setResp] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [coverOpen, setCoverOpen] = useState(false);
+  const [recent, setRecent] = useState<ActRow[]>([]);
   const [food, setFood] = useState('');
   const [stay, setStay] = useState('');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).then(({ data }) => setResp(((data as { duty: string }[]) ?? []).map((d) => d.duty))); }, [person]);
+  useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).then(({ data }) => { const d = ((data as { duty: string }[]) ?? []).map((x) => x.duty); setResp(d); setSaved(d); }); }, [person]);
+  useEffect(() => { if (!person) return; void supabase.rpc('people_activity', { p_profile: person.id, p_limit: 6 }).then(({ data }) => setRecent(Array.isArray(data) ? (data as ActRow[]) : [])); }, [person]);
   useEffect(() => { if (!person) return; void supabase.from('staff_package').select('food_monthly, stay_monthly').eq('profile_id', person.id).maybeSingle().then(({ data }) => { const d = data as { food_monthly: number; stay_monthly: number } | null; if (d) { setFood(d.food_monthly ? String(d.food_monthly) : ''); setStay(d.stay_monthly ? String(d.stay_monthly) : ''); } }); }, [person]);
 
   const T = team ? TEAMS[team] : null;
@@ -292,7 +349,9 @@ function PersonPage({ person, onClose, onSaved, onInvite }: { person: Person | n
     <div className="pp">
       <div className="pagehead">
         <div><p className="label"><button className="btn quiet" style={{ minHeight: 0, padding: 0 }} onClick={onClose}>&larr; People</button></p><h1>{person ? person.full_name : 'Add a person'}</h1></div>
+        {person && saved.length > 0 && <button className="btn" style={{ background: 'var(--warn-bg)', color: 'var(--warn)', borderColor: 'var(--warn-line)' }} onClick={() => setCoverOpen(true)}>Cover while away</button>}
       </div>
+      {person && covers.filter((c) => c.away === person.id).map((c) => <div key={c.key} className="pp-note" style={{ background: 'var(--warn-bg)', color: 'var(--warn)' }}><span>{c.cover_name} covers {jobNames(c.duties)} from {dayLabel(c.from)} to {dayLabel(c.to)}.</span><button className="pp-btn" onClick={async () => { const r = await supabase.rpc('cover_end', { p_ids: c.ids }); if (r.error) toast(errText(r.error)); else { toast('Cover cancelled.'); onChanged(); } }}>Cancel cover</button></div>)}
       <div className="pp-grid">
         <div className="pp-card">
           <div className="pp-fr"><div className="k">Who</div><div>
@@ -333,6 +392,7 @@ function PersonPage({ person, onClose, onSaved, onInvite }: { person: Person | n
               {active !== person.active && <div className="pp-hint">Press Save to apply.</div>}
             </div>
           )}
+          {person && <div className="pp-card pp-pv"><h2>Recent activity</h2>{recent.length ? recent.map((a, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '3px 0', borderBottom: '1px dashed var(--line)' }}><span>{a.what}</span><span className="small muted" style={{ whiteSpace: 'nowrap' }}>{ago(a.at)}</span></div>) : <div className="pp-hint" style={{ margin: 0 }}>Nothing yet. It fills as they close the day, accept cash and more.</div>}</div>}
           <div className="pp-card pp-pv"><h2>What {nm} will see</h2>
             <div className="pp-hint" style={{ marginTop: 0, marginBottom: 5 }}>{T ? `${T.n}${job ? ', ' + job : ''}${hasPlaces && locs.length ? ', ' + locs.map((id) => locations.find((l) => l.id === id)?.name).filter(Boolean).join(', ') : ''}` : 'Pick a team'}</div>
             <ul>{sees.map((x) => <li key={x}>{x}</li>)}{!sees.length && <li style={{ color: 'var(--ink-3)' }}>Nothing yet</li>}</ul>
@@ -356,7 +416,45 @@ function PersonPage({ person, onClose, onSaved, onInvite }: { person: Person | n
         {person ? <button className="btn primary" disabled={busy} onClick={() => void save(false)}>{busy ? 'Saving…' : 'Save'}</button>
           : <><button className="btn" disabled={busy} onClick={() => void save(false)}>Save, invite later</button><button className="btn primary" disabled={busy} onClick={() => void save(true)}>{busy ? 'Saving…' : 'Save and invite on WhatsApp'}</button></>}
       </div>
+      {coverOpen && person && <CoverSheet away={person} duties={saved} people={people} onClose={() => setCoverOpen(false)} onDone={() => { setCoverOpen(false); onChanged(); }} />}
     </div>
+  );
+}
+
+function CoverSheet({ away, duties, people, onClose, onDone }: { away: Person; duties: string[]; people: Person[]; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const today = bizToday();
+  const plus = (n: number) => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const [jobs, setJobs] = useState<string[]>(duties);
+  const [by, setBy] = useState('');
+  const [from, setFrom] = useState(plus(1));
+  const [to, setTo] = useState(plus(3));
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const others = people.filter((p) => p.id !== away.id && p.active && p.role !== 'owner');
+  const who = others.find((p) => p.id === by);
+  const bad = to < from || from < today;
+  const ok = !!who && jobs.length > 0 && !bad;
+  async function start() {
+    setBusy(true); setError('');
+    const r = await supabase.rpc('cover_start', { p_away: away.id, p_cover: by, p_duties: jobs, p_from: from, p_to: to, p_note: note || null });
+    setBusy(false);
+    if (r.error) return setError(errText(r.error));
+    toast(`Done. ${who?.full_name ?? 'They'} will see a notice.`);
+    onDone();
+  }
+  return (
+    <Sheet title={`${away.full_name} is away`} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok || busy} onClick={() => void start()}>{busy ? 'Saving…' : 'Start cover'}</button></>}>
+      <p className="small muted" style={{ margin: 0 }}>Give the jobs to someone for a few days. They go back by themselves.</p>
+      <div><b>Which jobs</b>{RESP.filter((r) => duties.includes(r.duty)).map((r) => <button key={r.duty} className={'pp-rc' + (jobs.includes(r.duty) ? ' on' : '')} onClick={() => setJobs((j) => (j.includes(r.duty) ? j.filter((x) => x !== r.duty) : [...j, r.duty]))}><span className="pp-sw" /><span><b>{r.n}</b></span></button>)}</div>
+      <label className="field"><span>Who will do them</span><select value={by} onChange={(e) => setBy(e.target.value)}><option value="">Choose a person</option>{others.map((o) => <option key={o.id} value={o.id}>{o.full_name}, {o.job_title || ROLE_LABEL[o.role]}</option>)}</select></label>
+      <div className="pp-two"><label className="field"><span>First day</span><input type="date" min={today} value={from} onChange={(e) => setFrom(e.target.value)} /></label><label className="field"><span>Last day</span><input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label></div>
+      <label className="field"><span>Note (optional)</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Float tray is in the left drawer" /></label>
+      {ok && who ? <div className="pp-sum"><b>{who.full_name}</b> does {jobNames(jobs)} for {away.full_name} from <b>{dayLabel(from)}</b> to <b>{dayLabel(to)}</b>. It goes back on its own after that. {who.full_name} sees a notice in Compass.</div> : <div className="pp-sum" style={{ background: 'var(--sunken)', color: 'var(--ink-3)' }}>{bad ? 'Check the dates. The last day cannot be before the first day.' : 'Choose the jobs, a person and the dates.'}</div>}
+      {error && <p className="banner bad" role="alert">{error}</p>}
+    </Sheet>
   );
 }
 

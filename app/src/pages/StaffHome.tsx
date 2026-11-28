@@ -28,9 +28,9 @@ export function StaffHome() {
   const [posDuty, setPosDuty] = useState(false);
   const [openDuty, setOpenDuty] = useState(false);
   const [floatWait, setFloatWait] = useState(false);
-  useEffect(() => { if (!profile) return; void supabase.from('duty_people').select('duty').eq('profile_id', profile.id).eq('duty', 'opening_staff').then(({ data }) => { const on = !!data?.length; setOpenDuty(on); if (on) void supabase.rpc('petty_mine').then((r) => setFloatWait((r.data as { today?: { status?: string } | null } | null)?.today?.status === 'waiting')); }); }, [profile]);
-  useEffect(() => { if (!profile) return; void supabase.from('duty_people').select('duty').eq('profile_id', profile.id).eq('duty', 'pos_closing').then(({ data }) => setPosDuty(!!data?.length)); }, [profile]);
-  useEffect(() => { if (!profile) return; void supabase.from('duty_people').select('duty').eq('profile_id', profile.id).eq('duty', 'gas_weigh').then(({ data }) => setGasDuty(!!data?.length)); }, [profile]);
+  useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; const on = m.includes('opening_staff'); setOpenDuty(on); if (on) void supabase.rpc('petty_mine').then((r) => setFloatWait((r.data as { today?: { status?: string } | null } | null)?.today?.status === 'waiting')); }); }, [profile]);
+  useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; setPosDuty(m.includes('pos_closing')); }); }, [profile]);
+  useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; setGasDuty(m.includes('gas_weigh')); }); }, [profile]);
   const [status, setStatus] = useState<Record<number, IndentRec>>({});
   const [date, setDate] = useState('');
   const [rem, setRem] = useState<Reminders>({});

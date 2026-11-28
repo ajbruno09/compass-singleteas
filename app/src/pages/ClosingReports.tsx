@@ -32,7 +32,7 @@ export function ClosingReports() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [duty, setDuty] = useState(false);
-  useEffect(() => { if (!profile) return; void supabase.from('duty_people').select('duty').eq('profile_id', profile.id).eq('duty', 'pos_closing').then(({ data }) => setDuty(!!data?.length)); }, [profile]);
+  useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; setDuty(m.includes('pos_closing')); }); }, [profile]);
   const canDo = profile?.role === 'owner' || profile?.role === 'manager' || duty;
 
   async function load() {
