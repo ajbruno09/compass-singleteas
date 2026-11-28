@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { SessionProvider, useSession } from './lib/session';
 import { configured } from './lib/supabase';
 import { ToastProvider } from './components/Toast';
@@ -94,6 +94,24 @@ function FirstRun({ uid, owner, closingOnly }: { uid: string; owner: boolean; cl
   return needsInstall(owner) && !closingOnly ? <InstallGate /> : <Setup />;
 }
 
+// Phone view for a closing only login: their own details, nothing to operate.
+function PhoneHome() {
+  const { profile } = useSession();
+  if (!profile) return null;
+  return (
+    <div style={{ padding: 16, display: 'grid', gap: 12, maxWidth: 480, margin: '0 auto' }}>
+      <div className="card" style={{ display: 'grid', gap: 10, justifyItems: 'center', textAlign: 'center' }}>
+        {profile.photo ? <img src={profile.photo} alt="" width={96} height={96} style={{ borderRadius: '50%', objectFit: 'cover' }} /> : <span className="avatar" style={{ width: 96, height: 96, fontSize: 38 }}>{(profile.full_name || '?')[0]}</span>}
+        <h1 style={{ margin: 0, fontSize: 22 }}>{profile.full_name}</h1>
+        <p className="muted" style={{ margin: 0 }}>Daily closing</p>
+        <p className="num" style={{ margin: 0 }}>{profile.phone}</p>
+        <Link className="btn secondary" to="/profile">My profile and PIN</Link>
+      </div>
+      <p className="banner">The daily closing is done on the POS computer only. Please sign in there. More for you will be added here soon.</p>
+    </div>
+  );
+}
+
 function Gate() {
   const { session, profile, loading, signOut, recovery, loadError, reload } = useSession();
   const inApp = inAppBrowser();
@@ -123,13 +141,12 @@ function Gate() {
   }
   if (!profile.setup_done_at) return <FirstRun uid={profile.id} owner={profile.role === 'owner'} closingOnly={profile.role === 'closing_staff'} />;
   if (profile.role === 'closing_staff' && isPhone()) {
-    // After registration, closing staff work only on the POS computer, not on a phone.
+    // The daily closing is done on the POS computer only. On a phone they can still see their own details and profile.
     return (
-      <div className="login"><div className="card">
-        <h1>Please use the POS computer</h1>
-        <p>The daily closing is done on the POS computer only. Please sign in there.</p>
-        <button className="btn secondary" onClick={signOut}>Sign out</button>
-      </div></div>
+      <LockGate>
+        <div className="cw-top"><Brand size={26} /><div className="row" style={{ gap: 6 }}><AvatarButton /><button className="btn quiet" onClick={signOut}>Sign out</button></div></div>
+        <Routes><Route path="/profile" element={<ProfilePage />} /><Route path="*" element={<PhoneHome />} /></Routes>
+      </LockGate>
     );
   }
   if (profile.role === 'closing_staff') {
