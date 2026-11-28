@@ -180,7 +180,7 @@ export function ClosingWizard() {
     toast('Sent. Waiting for approval.');
   }
 
-  if (isPhone() && profile?.role !== 'owner' && profile?.role !== 'manager') {
+  if (isPhone()) {
     return <div className="cw"><div className="cw-card"><div className="cw-body cw-center"><div className="cw-q">Please use the POS computer</div><p className="cw-hint">The daily closing is done on the POS computer only.</p><button className="cw-btn" onClick={() => nav('/')}>Back</button></div></div></div>;
   }
   if (!loaded) return <div className="cw"><div className="cw-card"><p className="muted" style={{ padding: 20 }}>Loading…</p></div></div>;
