@@ -171,9 +171,12 @@ export function People() {
   const nextNew = active.find((r) => presence(r).tone === 'none' && r.role !== 'owner' && r.phone);
 
   if (editing && isOwner) {
-    return <PersonPage person={editing === 'new' ? null : editing} covers={groupCovers(covers)} people={rows} onChanged={() => void load()} onClose={() => setEditing(null)}
-      onSaved={(t) => { setEditing(null); void load(); if (t) setInvite(t); }}
-      onInvite={(p, again) => void inviteWithNewPin(p, again)} />;
+    return <>
+      <PersonPage person={editing === 'new' ? null : editing} covers={groupCovers(covers)} people={rows} onChanged={() => void load()} onClose={() => setEditing(null)}
+        onSaved={(t) => { setEditing(null); void load(); if (t) setInvite(t); }}
+        onInvite={(p, again) => void inviteWithNewPin(p, again)} />
+      {invite && <InviteSheet target={invite} onClose={() => setInvite(null)} onSent={() => { setInvite(null); void load(); }} />}
+    </>;
   }
 
   return (
