@@ -87,10 +87,11 @@ function Home({ several }: { several: boolean }) {
 
 // First time on this account: Welcome, then (on a phone) install to the home screen, then the profile setup.
 // The welcome shows to every new person. On a phone browser it always shows. Anywhere else it is skipped only if this person already agreed on this device.
-function FirstRun({ uid, owner }: { uid: string; owner: boolean }) {
+function FirstRun({ uid, owner, closingOnly }: { uid: string; owner: boolean; closingOnly?: boolean }) {
   const [agreed, setAgreed] = useState(() => (isPhone() && !isStandalone() ? false : welcomed(uid)));
   if (!agreed && !owner) return <Welcome onAgree={() => setAgreed(true)} />;
-  return needsInstall(owner) ? <InstallGate /> : <Setup />;
+  // Closing only logins never work on a phone after setup, so they are not asked to install the app.
+  return needsInstall(owner) && !closingOnly ? <InstallGate /> : <Setup />;
 }
 
 function Gate() {
@@ -120,7 +121,7 @@ function Gate() {
       </div></div>
     );
   }
-  if (!profile.setup_done_at) return <FirstRun uid={profile.id} owner={profile.role === 'owner'} />;
+  if (!profile.setup_done_at) return <FirstRun uid={profile.id} owner={profile.role === 'owner'} closingOnly={profile.role === 'closing_staff'} />;
   if (profile.role === 'closing_staff' && isPhone()) {
     // After registration, closing staff work only on the POS computer, not on a phone.
     return (
