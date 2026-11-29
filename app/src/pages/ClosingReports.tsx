@@ -12,6 +12,7 @@ interface Rep {
   closing_cash: number | null; submitted_at: string | null; reopen_reason: string | null; review_note: string | null; accounts_count: number | null;
   events: { at: string; by: string; what: string; note?: string }[];
 }
+interface Pp { orders: number | null; grand_total: number; net_sales: number; sub_total: number | null; discount: number | null; container_charge: number | null; cgst: number | null; sgst: number | null; round_off: number | null; payments: Record<string, number>; checks_out: boolean; withdrawal: number | null; received_at: string }
 const STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'off' }, submitted: { label: 'Submitted', cls: 'due' }, reopen_requested: { label: 'Change requested', cls: 'late' },
   reopened: { label: 'Open for change', cls: 'due' }, verified: { label: 'Verified', cls: 'done' }, flagged: { label: 'Flagged', cls: 'late' }
@@ -71,6 +72,12 @@ export function ClosingReports() {
   const list = (rows ?? []).filter((r) => filt === 'All' || (filt === 'Pending' && ['submitted', 'reopen_requested', 'reopened'].includes(r.status)) || (filt === 'Flagged' && r.status === 'flagged') || (filt === 'Verified' && r.status === 'verified'));
   const cur = (rows ?? []).find((r) => r.id === sel) ?? null;
   useEffect(() => { setAcc(cur?.accounts_count != null ? String(cur.accounts_count) : ''); setNote(cur?.review_note ?? ''); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cur?.id]);
+  const [pp, setPp] = useState<Pp | null | undefined>(undefined);
+  useEffect(() => {
+    if (!cur) return; let live = true; setPp(undefined);
+    void supabase.rpc('closing_petpooja', { p_date: cur.business_date }).then(({ data }) => { if (live) setPp((data as Pp | null) ?? null); });
+    return () => { live = false; };
+  }, [cur?.business_date]); // eslint-disable-line react-hooks/exhaustive-deps
   const tag = (s: string) => { const m = STATUS[s] ?? { label: s, cls: 'off' }; return <span className={'of-tag ' + (s === 'verified' ? 'g' : s === 'flagged' ? 'r' : s === 'draft' ? 'n' : 'a')}>{s === 'submitted' ? 'Under review' : m.label}</span>; };
   const kv = (a: string, b: React.ReactNode, cls = '') => <div className={'of-kv ' + cls} key={a}><span>{a}</span><span>{b}</span></div>;
   const vv = (v: number | null) => <b className={v === null ? '' : v < 0 ? 'of-neg' : 'of-pos'}>{v === null ? '-' : sg(Number(v))}</b>;
@@ -86,6 +93,33 @@ export function ClosingReports() {
         <div>
           <div className="of-card"><h3>Closing report, {r.business_date} {tag(r.status)}{isLate(r) && <span className="of-tag a">Late</span>}</h3><p className="of-sub" style={{ margin: '2px 0 0' }}>{r.submitted_at ? `Submitted ${when(r.submitted_at)}` : 'Not submitted'}</p></div>
           {r.status === 'reopen_requested' && <div className="of-note">The closing staff asked to open this report for change. Reason: {r.reopen_reason || 'none given'}. <button className="btn small" disabled={busy} onClick={reopen}>Allow the change</button></div>}
+          {(() => {
+            if (pp === undefined) return null;
+            if (pp === null) return <div className="of-card"><h3>Petpooja report check</h3><p className="of-sub" style={{ margin: '2px 0 0' }}>Petpooja's own sales summary for this day has not arrived yet. It comes by email around 3:06 AM.</p></div>;
+            const pay = (re: RegExp) => Object.entries(pp.payments).filter(([k]) => re.test(k)).reduce((t, [, v]) => t + Number(v), 0);
+            const rows: [string, number, number][] = [
+              ['POS total sales', num(d.pos), Number(pp.grand_total)],
+              ['Card sales', num(d.card), pay(/card/i)],
+              ['UPI / Paytm QR', num(d.upi), pay(/upi/i)],
+              ['Petpooja static QR', num(d.qr), pay(/wallet|qr/i)],
+              ['Cash sales', num(d.cash), pay(/^cash/i)],
+            ];
+            const bad = rows.filter(([, a, b]) => Math.round(a) !== Math.round(b));
+            return (
+              <div className="of-card"><h3>Petpooja report check {bad.length ? <span className="of-tag r">{bad.length} not matching</span> : <span className="of-tag g">All match</span>}</h3>
+                <p className="of-sub" style={{ margin: '2px 0 8px' }}>Petpooja's own summary email, received {when(pp.received_at)}, against what the closing user entered.</p>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}><thead><tr style={{ textAlign: 'right', color: 'var(--muted, #6b7a72)' }}><th style={{ textAlign: 'left', fontWeight: 600 }}> </th><th style={{ fontWeight: 600 }}>Entered</th><th style={{ fontWeight: 600 }}>Petpooja</th><th style={{ fontWeight: 600 }}>Difference</th></tr></thead><tbody>
+                  {rows.map(([l, a, b]) => { const df = a - b; const ok = Math.round(df) === 0; return (
+                    <tr key={l} style={{ textAlign: 'right', borderTop: '1px solid #e6ece8' }}><td style={{ textAlign: 'left', padding: '6px 0' }}>{l}</td><td>{fmt(a)}</td><td>{fmt(b)}</td><td><b className={ok ? 'of-pos' : 'of-neg'}>{ok ? 'Matches' : sg(df)}</b></td></tr>); })}
+                </tbody></table>
+                {bad.length > 0 && <div className="of-note">{bad.map(([l, a, b]) => `${l}: entered ${fmt(a)}, Petpooja ${fmt(b)}`).join('. ')}.</div>}
+                <div style={{ marginTop: 8 }}>
+                  {kv('Orders', String(pp.orders ?? '-'))}{kv('Net sales', fmt(Number(pp.net_sales)))}{kv('Tax and charges', fmt(Number(pp.cgst ?? 0) + Number(pp.sgst ?? 0) + Number(pp.container_charge ?? 0)))}
+                  {pp.discount ? kv('Discount', fmt(Number(pp.discount))) : null}{pp.withdrawal != null ? kv('Petpooja withdrawal summary', fmt(Number(pp.withdrawal))) : null}
+                  {!pp.checks_out && <div className="of-note">Petpooja's own figures did not add up to its grand total. Check the email.</div>}
+                </div>
+              </div>);
+          })()}
           <div className="of-card"><h3>POS sales breakdown</h3>{kv('POS total sales', fmt(num(d.pos)))}{kv('Card sales', fmt(num(d.card)))}{kv('UPI / Paytm QR', fmt(num(d.upi)))}{kv('Petpooja static QR', fmt(num(d.qr)))}{kv('Cash sales', fmt(num(d.cash)))}{kv('Online platform sales', fmt(num(d.online)))}{kv('POS digital (card + UPI + QR)', fmt(c.digSales), 't')}</div>
           <div className="of-card"><h3>Digital collections</h3>{kv('Paytm merchant collections', fmt(num(d.paytm)))}{kv('Less: Proximus EDC', '-' + fmt(c.edc))}{kv('Net merchant collections', fmt(num(d.paytm) - c.edc))}{kv('Digital variance', vv(r.digital_var), 't')}</div>
           <div className="of-card"><h3>Cash reconciliation</h3>{kv('Opening cash', fmt(num(d.open)))}{kv('Counted closing cash', fmt(c.counted))}{kv('Taken for expenses', fmt(num(d.withdrawn)) + (has(d.whyOut) ? ` (${d.whyOut})` : ''))}{kv('Cash collected', fmt(c.coll))}{kv('POS cash sales', fmt(num(d.cash)))}{kv('Cash variance', vv(r.cash_var), 't')}{kv('Combined variance', vv(r.combined_var), 't')}
