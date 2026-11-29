@@ -27,7 +27,6 @@ export function ClosingReports() {
   const nav = useNavigate();
   const [earlier, setEarlier] = useState('');
   const [rows, setRows] = useState<Rep[] | null>(null);
-  const [open, setOpen] = useState<Rep | null>(null);
   const [acc, setAcc] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,24 +39,22 @@ export function ClosingReports() {
     if (error) { toast('Could not load the reports'); setRows([]); return; }
     const list = (data as Rep[]) ?? [];
     setRows(list);
-    setOpen((o) => (o ? list.find((x) => x.id === o.id) ?? null : null));
   }
   useEffect(() => { void load(); }, []);
-  useEffect(() => { setAcc(open?.accounts_count != null ? String(open.accounts_count) : ''); setNote(open?.review_note ?? ''); }, [open?.id]);
 
   async function review(action: 'verified' | 'flagged') {
-    if (!open) return;
+    if (!cur) return;
     setBusy(true);
-    const { error } = await supabase.rpc('closing_review', { p_id: open.id, p_action: action, p_note: note, p_count: acc === '' ? null : num(acc) });
+    const { error } = await supabase.rpc('closing_review', { p_id: cur.id, p_action: action, p_note: note, p_count: acc === '' ? null : num(acc) });
     setBusy(false);
     if (error) { toast(error.message); return; }
     toast(action === 'verified' ? 'Verified' : 'Flagged');
     await load();
   }
   async function reopen() {
-    if (!open) return;
+    if (!cur) return;
     setBusy(true);
-    const { error } = await supabase.rpc('closing_reopen', { p_id: open.id });
+    const { error } = await supabase.rpc('closing_reopen', { p_id: cur.id });
     setBusy(false);
     if (error) { toast(error.message); return; }
     toast('Opened for change');
@@ -73,6 +70,7 @@ export function ClosingReports() {
 
   const list = (rows ?? []).filter((r) => filt === 'All' || (filt === 'Pending' && ['submitted', 'reopen_requested', 'reopened'].includes(r.status)) || (filt === 'Flagged' && r.status === 'flagged') || (filt === 'Verified' && r.status === 'verified'));
   const cur = (rows ?? []).find((r) => r.id === sel) ?? null;
+  useEffect(() => { setAcc(cur?.accounts_count != null ? String(cur.accounts_count) : ''); setNote(cur?.review_note ?? ''); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cur?.id]);
   const tag = (s: string) => { const m = STATUS[s] ?? { label: s, cls: 'off' }; return <span className={'of-tag ' + (s === 'verified' ? 'g' : s === 'flagged' ? 'r' : s === 'draft' ? 'n' : 'a')}>{s === 'submitted' ? 'Under review' : m.label}</span>; };
   const kv = (a: string, b: React.ReactNode, cls = '') => <div className={'of-kv ' + cls} key={a}><span>{a}</span><span>{b}</span></div>;
   const vv = (v: number | null) => <b className={v === null ? '' : v < 0 ? 'of-neg' : 'of-pos'}>{v === null ? '-' : sg(Number(v))}</b>;
