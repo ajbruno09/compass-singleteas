@@ -115,6 +115,12 @@ export function StaffHome() {
       {!profile?.photo && <button className="banner warn" style={{ textAlign: 'left', width: '100%' }} onClick={() => nav('/profile')}>Please add your photo. Tap here.</button>}
       <StatusStrip />
 
+      {floatWait && (
+        <button className="countercard" onClick={() => nav('/petty-received')} style={{ borderColor: '#1B6B4F', background: '#E8F3EE' }}>
+          <Icon name="coin" size={30} stroke={1.6} /><span style={{ flex: 1, textAlign: 'left' }}><span className="name" style={{ display: 'block' }}>Petty cash waiting: tap to accept</span><span className="small muted">Count the Rs 2,000 Devid gave you, then accept it</span></span>
+        </button>
+      )}
+
       <div className="hsec">Message board</div>
       <NoticeStack />
 
