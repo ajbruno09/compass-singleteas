@@ -1,0 +1,2 @@
+-- J (30 Nov 2026): Dosas, Starters to South Indian; Bread Buns & Puffs to Snacks; Falooda to Ice Creams; Mojitos to Joos & Shakes;
+-- Water to a new group Packaged Beverages. Applied directly via MCP: cat map, stored items, stored day groups, then pos_rollup for every day.
