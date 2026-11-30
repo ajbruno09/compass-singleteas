@@ -35,6 +35,7 @@ export function OwnerDashboard() {
   const counters = useMemo(() => locations.filter((l) => l.kind === 'department' && l.active), [locations]);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => istDate(i - 6)), []);
   const [sales, setSales] = useState<{ business_date: string; location_id: number; amount: number }[]>([]);
+  const [dayNet, setDayNet] = useState<Record<string, number>>({});
   const [inds, setInds] = useState<Ind[]>([]);
   const [bills, setBills] = useState<{ balance: number; due_date: string | null }[]>([]);
   const [alerts, setAlerts] = useState<Al[]>([]);
@@ -49,7 +50,7 @@ export function OwnerDashboard() {
   useEffect(() => {
     (async () => {
       const today = istDate(0); const monthStart = today.slice(0, 8) + '01';
-      const [s, ind, bal, pr, so, po, iss] = await Promise.all([
+      const [s, ind, bal, pr, so, po, iss, dn] = await Promise.all([
         supabase.from('daily_sales').select('business_date, location_id, amount').gte('business_date', monthStart < istDate(-13) ? monthStart : istDate(-13)).lte('business_date', today),
         supabase.from('indents').select('location_id, for_date, outcome, late').gte('for_date', days[0]).lte('for_date', today),
         supabase.from('vendor_bill_balances').select('balance, due_date').gt('balance', 0),
@@ -57,7 +58,9 @@ export function OwnerDashboard() {
         supabase.from('stock_on_hand').select('location_id, item_id, qty'),
         supabase.from('purchase_orders').select('status, po_lines(qty, unit_rate)').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).neq('status', 'draft'),
         supabase.from('issues').select('status').gte('issued_at', new Date(Date.now() - 14 * 864e5).toISOString()),
+        supabase.rpc('day_net_sales', { p_from: monthStart < istDate(-13) ? monthStart : istDate(-13), p_to: today }),
       ]);
+      setDayNet(Object.fromEntries(((Array.isArray(dn.data) ? dn.data : []) as { d: string; amount: number }[]).map((r) => [r.d, Number(r.amount)])));
       setSales((s.data as typeof sales) ?? []); setInds((ind.data as Ind[]) ?? []);
       setBills(((bal.data as typeof bills) ?? []).map((b) => ({ balance: Number(b.balance), due_date: b.due_date })));
       setCost(Object.fromEntries(((pr.data as { id: number; last_cost: number }[]) ?? []).map((x) => [x.id, Number(x.last_cost)])));
@@ -69,7 +72,8 @@ export function OwnerDashboard() {
 
   const html = useMemo(() => {
     const today = istDate(0);
-    const dayTot = (d: string) => sales.filter((x) => x.business_date === d).reduce((a, x) => a + Number(x.amount), 0);
+    // Net sales for a day = Petpooja grand total minus tax. Falls back to the counters' total if the day is not in yet.
+    const dayTot = (d: string) => dayNet[d] ?? sales.filter((x) => x.business_date === d).reduce((a, x) => a + Number(x.amount), 0);
     const S = days.map(dayTot); const hasSales = S.some((v) => v > 0);
     const latest = [...days].reverse().find((d) => dayTot(d) > 0) ?? today;
     const todayTot = dayTot(latest); const lwDate = (() => { const d = new Date(latest + 'T00:00:00'); d.setDate(d.getDate() - 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(); const lw = dayTot(lwDate); const delta = lw > 0 && todayTot > 0 ? (todayTot - lw) / lw * 100 : null;
@@ -138,7 +142,7 @@ export function OwnerDashboard() {
     const al = AL.length ? AL.map((a) => `<div class="al ${a.cls === 'm' ? 'm' : ''}"><span class="sev"></span><div>${a.route ? `<b class="golink" data-go="${a.route}">${esc(a.t)}</b>` : `<b>${esc(a.t)}</b>`}<div class="sm mut">${esc(a.b)}</div></div><div class="go">${a.count && a.id ? `<button class="btn" data-count="${a.id}">Fix it</button>` : a.route ? `<button class="btn" data-go="${a.route}">Fix it</button>` : ''}${a.id ? `<button class="btn p" data-done="${a.id}">Mark done</button>` : ''}</div></div>`).join('') : '<div class="sm mut">Nothing is waiting for you.</div>';
     const head = need ? `${hasSales && delta != null ? (delta >= 0 ? 'Sales are up' : 'Sales are down') + ', and ' : ''}${need} ${need === 1 ? 'thing needs' : 'things need'} you now.` : 'Nothing needs you right now.';
     return { csNote, latestLabel, kpis, bigA, depts, trend, tleg, cs, dots, money, al, head, dim: tot === 0, hasTot: tot > 0 };
-  }, [sales, inds, bills, alerts, stock, cost, pos, issues, counters, days, health]);
+  }, [sales, dayNet, inds, bills, alerts, stock, cost, pos, issues, counters, days, health]);
 
   const when = (() => { const n = new Date(); const o = { timeZone: 'Asia/Kolkata' } as const; return `${n.toLocaleDateString('en-IN', { weekday: 'long', ...o })} ${n.toLocaleDateString('en-IN', { day: 'numeric', ...o })} ${n.toLocaleDateString('en-IN', { month: 'short', ...o })}, ${n.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, ...o }).replace('am', 'am').replace('pm', 'pm')}`; })();
   const onClick = (e: React.MouseEvent) => {
