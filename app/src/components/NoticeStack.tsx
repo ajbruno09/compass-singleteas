@@ -37,8 +37,8 @@ export function NoticeStack() {
           {n.body && <p style={{ whiteSpace: 'pre-wrap' }}>{n.body}</p>}
           <NoticeFiles files={n.files} />
           {read.has(n.id)
-            ? <span className="small muted"><Icon name="check" size={14} /> Read</span>
-            : <button className="btn primary" style={{ justifySelf: 'start' }} onClick={() => void got(n.id)}>Got it</button>}
+            ? <span className="small muted"><Icon name="check" size={14} /> {n.action_label ? 'Accepted' : 'Read'}</span>
+            : <button className="btn primary" style={{ justifySelf: 'start' }} onClick={() => void got(n.id)}>{n.action_label ?? 'Got it'}</button>}
         </section>
       ))}
     </div>

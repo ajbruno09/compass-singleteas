@@ -36,7 +36,7 @@ export function NoticeBanner() {
           <span className="nt-ico"><Icon name="bell" size={18} stroke={1.8} /></span>
           <div className="nt-sp"><b>{n.title}{n.body ? '.' : ''}</b>{n.body ? ' ' + n.body.replace(/\s*\n+\s*/g, ' ') : ''}<NoticeFiles files={n.files} /></div>
           <span className="nt-sm" style={{ opacity: 0.8, whiteSpace: 'nowrap' }}>{sentOf(n.send_at ?? n.created_at)}</span>
-          <button type="button" onClick={() => void got(n.id)}>Got it</button>
+          <button type="button" onClick={() => void got(n.id)}>{n.action_label ?? 'Got it'}</button>
         </div>
       ))}
     </div>
