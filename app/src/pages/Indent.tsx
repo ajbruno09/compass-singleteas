@@ -27,7 +27,8 @@ const addLabel = (n: number, unit: string) => {
 const CAT_PHOTO: Record<number, string> = { 20: 'cleaningsupplies', 1: 'veg', 2: 'dairy', 3: 'chicken', 4: 'atta', 5: 'spices', 6: 'sauces', 7: 'frozen', 17: 'kitchen', 18: 'oilsalt', 9: 'bread', 10: 'drinks', 11: 'icecream', 12: 'packaging', 13: 'cleaning', 14: 'gas', 15: 'stationery', 16: 'dryfruits' };
 
 export function IndentPage() {
-  const { myLocations, party } = useSession();
+  const { myLocations, party, profile } = useSession();
+  const home = profile?.role === 'store' || profile?.role === 'owner' ? '/indents' : '/';
   const pickLocs = party?.open ? [...myLocations, party.loc] : myLocations;
   const toast = useToast();
   const nav = useNavigate();
@@ -199,7 +200,7 @@ export function IndentPage() {
   if (blocked) {
     return (
       <div className="phone">
-        <div className="phone-head"><button className="btn quiet" onClick={() => nav('/')} aria-label="Back"><Icon name="back" /></button><b>{t('{where} indent', { where })}</b><AvatarButton /></div>
+        <div className="phone-head"><button className="btn quiet" onClick={() => nav(home)} aria-label="Back"><Icon name="back" /></button><b>{t('{where} indent', { where })}</b><AvatarButton /></div>
         <div className="banner bad" style={{ display: 'grid', gap: 8 }}>
           <b>{t('Yesterday\'s items are not received yet')}</b>
           <span className="small">{t('The store issued items that you have not confirmed. Please receive them first. It takes a minute.')}</span>
@@ -214,7 +215,7 @@ export function IndentPage() {
       <div className="phone-head">
         <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
           {view.kind === 'groups'
-            ? <button className="btn quiet" onClick={() => nav('/')} aria-label="Back"><Icon name="back" /></button>
+            ? <button className="btn quiet" onClick={() => nav(home)} aria-label="Back"><Icon name="back" /></button>
             : <button className="btn backcat" onClick={toGroups} aria-label={t('Back to categories')}><Icon name="back" />{t('Categories')}</button>}
           <div>
             <p style={{ font: '800 20px/22px var(--font-display)' }}>{view.kind === 'group' ? (() => { const g = groups.find((x) => x.id === view.id); return g ? gname(g.id, g.name) : where; })() : view.kind === 'usual' ? t('My usual') : view.kind === 'search' ? t('Search') : t('{where} indent', { where })}</p>

@@ -1,0 +1,1 @@
+-- Store indent (Bakery and Fuel, raised by the store manager): no 6 pm cut-off on the Store location. See indent_sealed (applied via MCP).

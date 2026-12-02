@@ -188,6 +188,7 @@ function Gate() {
         {allowed.filter((n) => n.to !== '/').map((n) => <Route key={n.to} path={n.to} element={PAGES[n.to]} />)}
         <Route path="/closing-wizard" element={<ClosingWizard />} />
       </Route>
+      <Route path="/indent" element={<IndentPage />} />
       <Route path="/count" element={<CountPage />} />
       <Route path="/received" element={<ReceivedPage />} />
       <Route path="/profile" element={<ProfilePage />} />
