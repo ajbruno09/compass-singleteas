@@ -124,7 +124,8 @@ export function IndentPage() {
   }, [locId, toast]);
   useEffect(() => { setView({ kind: 'groups' }); setQ(''); void load(); }, [load]);
 
-  const sealed = indent && !isParty ? isSealed(indent, rem, now) : false;
+  const isStoreLoc = pickLocs.find((l) => l.id === locId)?.kind === 'store';
+  const sealed = indent && !isParty && !isStoreLoc ? isSealed(indent, rem, now) : false;
   const editable = indent?.status === 'draft' && !sealed;
   const moreReasons = reasons.filter((r) => r.kind === 'more').map((r) => r.label);
   const missedReasons = reasons.filter((r) => r.kind === 'missed').map((r) => r.label);
