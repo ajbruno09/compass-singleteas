@@ -27,7 +27,7 @@ const addLabel = (n: number, unit: string) => {
 const CAT_PHOTO: Record<number, string> = { 20: 'cleaningsupplies', 1: 'veg', 2: 'dairy', 3: 'chicken', 4: 'atta', 5: 'spices', 6: 'sauces', 7: 'frozen', 17: 'kitchen', 18: 'oilsalt', 9: 'bread', 10: 'drinks', 11: 'icecream', 12: 'packaging', 13: 'cleaning', 14: 'gas', 15: 'stationery', 16: 'dryfruits' };
 
 export function IndentPage() {
-  const { myLocations, party, profile } = useSession();
+  const { myLocations, locations: allLocs, party, profile } = useSession();
   const home = profile?.role === 'store' || profile?.role === 'owner' ? '/indents' : '/';
   const pickLocs = party?.open ? [...myLocations, party.loc] : myLocations;
   const toast = useToast();
@@ -124,7 +124,7 @@ export function IndentPage() {
   }, [locId, toast]);
   useEffect(() => { setView({ kind: 'groups' }); setQ(''); void load(); }, [load]);
 
-  const thisLoc = pickLocs.find((l) => l.id === locId);
+  const thisLoc = allLocs.find((l) => l.id === locId);
   const isStoreLoc = thisLoc?.kind === 'store' || !!thisLoc?.personal;
   const sealed = indent && !isParty && !isStoreLoc ? isSealed(indent, rem, now) : false;
   const editable = indent?.status === 'draft' && !sealed;
