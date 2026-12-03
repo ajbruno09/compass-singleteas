@@ -1,0 +1,1 @@
+-- Home indent from the owner login: no 6 pm cut-off on personal counters (indent_sealed applied via MCP).

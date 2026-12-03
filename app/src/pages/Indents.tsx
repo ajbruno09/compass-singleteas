@@ -82,8 +82,9 @@ export function Indents() {
     setOpenId(openId === id ? null : id);
     if (!counterItems[c]) { const { data } = await supabase.from('item_locations').select('item_id').eq('location_id', c); setCounterItems((m) => ({ ...m, [c]: ((data as { item_id: number }[]) ?? []).map((x) => x.item_id) })); }
   }
-  const counters = locations.filter((l) => l.kind === 'department' && l.active);
+  const counters = locations.filter((l) => l.kind === 'department' && l.active && !l.personal);
   const storeLoc = locations.find((l) => l.kind === 'store' && l.active) ?? null;
+  const homeLoc = locations.find((l) => l.personal && l.active) ?? null;
   const byLoc = useMemo(() => new Map(rows.map((r) => [r.location_id, r])), [rows]);
   const sent = (r?: IndentRow) => r && (r.status === 'submitted' || r.status === 'locked');
   const isTomorrow = date !== '' && date === target;
@@ -152,18 +153,22 @@ export function Indents() {
         );
       })}
       {late && missing.length > 0 && <p className="banner bad">Past 5:00 pm. Still waiting on: {missing.map((m) => m.name).join(', ')}.</p>}
-      {(isOwner || profile?.role === 'store') && storeLoc && isTomorrow && (() => {
-        const r = byLoc.get(storeLoc.id); const n = r?.indent_lines.length ?? 0;
+      {isTomorrow && ([
+        { loc: storeLoc, title: 'Store indent', sub: 'Bakery and Fuel, ordered by the store', btn: 'Raise store indent', show: isOwner || profile?.role === 'store' },
+        { loc: homeLoc, title: 'Home indent', sub: 'Personal, kept out of the cafe buying and costing', btn: 'Raise home indent', show: isOwner }
+      ]).map((c) => {
+        if (!c.show || !c.loc) return null;
+        const r = byLoc.get(c.loc.id); const n = r?.indent_lines.length ?? 0;
         const chip = sent(r) ? (r!.nothing_needed ? <span className="chip off">Nothing needed</span> : <span className="chip done">Sent {timeOf(r!.submitted_at)} · {n} items</span>)
           : r && n > 0 ? <span className="chip due">Drafting, {n} items</span> : <span className="chip off">Not started</span>;
         return (
-          <div className="card" style={{ marginBottom: 12, borderLeft: '4px solid var(--brand)' }}>
+          <div key={c.loc.id} className="card" style={{ marginBottom: 12, borderLeft: '4px solid var(--brand)' }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <div><b>Store indent</b><div className="muted small">Bakery and Fuel, ordered by the store</div></div>
-              <div className="row" style={{ gap: 8 }}>{chip}<button className="btn primary" onClick={() => nav(`/indent?loc=${storeLoc.id}`)}>{sent(r) ? 'Open' : 'Raise store indent'}</button></div>
+              <div><b>{c.title}</b><div className="muted small">{c.sub}</div></div>
+              <div className="row" style={{ gap: 8 }}>{chip}<button className="btn primary" onClick={() => nav(`/indent?loc=${c.loc!.id}`)}>{sent(r) ? 'Open' : c.btn}</button></div>
             </div>
           </div>);
-      })()}
+      })}
       {loading ? <p className="muted">Loading…</p> : tab === 'counter' ? (
         <div className="stack">
           {counters.map((c) => {
