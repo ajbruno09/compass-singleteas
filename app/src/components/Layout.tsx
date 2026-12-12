@@ -26,6 +26,7 @@ export const NAV: NavItem[] = [
   { to: '/price-check', label: 'Price check', icon: 'tag', roles: [], group: 'Buying and money' },
   { to: '/bill-spend', label: 'Bill reading spend', icon: 'receipt', roles: ['owner'], group: 'Buying and money' },
   { to: '/receive', label: 'Receive goods', icon: 'truck', roles: ['owner', 'store'], group: 'Buying and money' },
+  { to: '/alert-log', label: 'Closed alerts log', icon: 'clip', roles: ['owner', 'manager'], group: 'Today' },
   { to: '/counter-sales', label: 'Counter sales', icon: 'receipt', roles: ['owner', 'manager', 'store'], group: 'Today' },
   { to: '/sos', label: 'SOS requests', icon: 'bell', roles: ['owner', 'manager', 'store'], group: 'Today' },
   { to: '/keep-ready', label: 'Keep ready', icon: 'layers', roles: ['owner', 'store'], group: 'Today' },

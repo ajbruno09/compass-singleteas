@@ -1,0 +1,1 @@
+-- Closing an alert asks for a reason (Fixed, Will fix later, Not an issue, Other). Kept in alerts.close_reason / close_note, read through closed_alerts_log(). Applied via MCP.

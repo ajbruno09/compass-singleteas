@@ -36,6 +36,7 @@ import { MaintStaff } from './pages/MaintStaff';
 import { MaintRequests } from './pages/MaintRequests';
 import { BuyingSetup } from './pages/BuyingSetup';
 import { DataCheck } from './pages/DataCheck';
+import { AlertLog } from './pages/AlertLog';
 import { StoreLevels } from './pages/StoreLevels';
 import { Receive } from './pages/Receive';
 import { Issue } from './pages/Issue';
@@ -75,7 +76,7 @@ import { LockGate } from './components/BioLock';
 import { appsFor } from './lib/apps';
 
 const PAGES: Record<string, JSX.Element> = {
-  '/': <Dashboard />, '/messages': <MessagesPage />, '/indents': <Indents />, '/buying': <Buying />, '/items': <Items />, '/buying-setup': <BuyingSetup />, '/data-check': <DataCheck />, '/keep-ready': <KeepReady />, '/store-levels': <StoreLevels />, '/menu': <MenuItems />, '/sales-credit': <SalesCredit />, '/rules': <Rules />, '/counters': <Counters />, '/shelves': <Shelves />, '/price-check': <PriceCheck />, '/bill-spend': <BillSpend />, '/team-usage': <TeamUsage />, '/counter-sales': <CounterSales />, '/reasons': <IndentReasons />, '/scorecard': <Scorecard />, '/schedules': <Schedules />, '/notices': <Notices />, '/stock': <OpeningStock />, '/upload': <Upload />, '/recipes': <Recipes />, '/production': <Production />, '/gas': <Gas />, '/photos': <Photos />, '/inventory': <Inventory />, '/maintenance': <Maintenance />, '/maint-requests': <MaintRequests />, '/receive': <Receive />, '/issue': <Issue />, '/sos': <SosPage />, '/stockview': <StockView />, '/counts': <Counts />, '/count-frequency': <CountFrequency />, '/vendors': <Vendors />, '/bills': <Bills />, '/people': <People />, '/sales': <SalesEntry />, '/closing-reports': <ClosingReports />, '/petty-cash': <PettyCash />, '/pos-dashboard': <PosDashboard />, '/outstanding-bills': <OutstandingBills />, '/closing-wizard': <ClosingWizard />
+  '/': <Dashboard />, '/messages': <MessagesPage />, '/indents': <Indents />, '/buying': <Buying />, '/items': <Items />, '/buying-setup': <BuyingSetup />, '/data-check': <DataCheck />, '/alert-log': <AlertLog />, '/keep-ready': <KeepReady />, '/store-levels': <StoreLevels />, '/menu': <MenuItems />, '/sales-credit': <SalesCredit />, '/rules': <Rules />, '/counters': <Counters />, '/shelves': <Shelves />, '/price-check': <PriceCheck />, '/bill-spend': <BillSpend />, '/team-usage': <TeamUsage />, '/counter-sales': <CounterSales />, '/reasons': <IndentReasons />, '/scorecard': <Scorecard />, '/schedules': <Schedules />, '/notices': <Notices />, '/stock': <OpeningStock />, '/upload': <Upload />, '/recipes': <Recipes />, '/production': <Production />, '/gas': <Gas />, '/photos': <Photos />, '/inventory': <Inventory />, '/maintenance': <Maintenance />, '/maint-requests': <MaintRequests />, '/receive': <Receive />, '/issue': <Issue />, '/sos': <SosPage />, '/stockview': <StockView />, '/counts': <Counts />, '/count-frequency': <CountFrequency />, '/vendors': <Vendors />, '/bills': <Bills />, '/people': <People />, '/sales': <SalesEntry />, '/closing-reports': <ClosingReports />, '/petty-cash': <PettyCash />, '/pos-dashboard': <PosDashboard />, '/outstanding-bills': <OutstandingBills />, '/closing-wizard': <ClosingWizard />
 };
 
 // After signing in, people with more than one app choose which to open. Once per visit.

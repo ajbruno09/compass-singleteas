@@ -9,6 +9,7 @@ import { useSession } from '../lib/session';
 import { errText } from '../lib/format';
 import { useToast } from './Toast';
 import { Sheet } from './Sheet';
+import { CloseAlertSheet } from './CloseAlertSheet';
 
 type Filter = 'all' | 'old' | 'wait';
 
@@ -19,14 +20,16 @@ export function AlertsPanel() {
   const nav = useNavigate();
   const toast = useToast();
   const { profile } = useSession();
-  const canDone = profile?.role === 'owner' || profile?.role === 'manager';
-  const [detail, setDetail] = useState<string | null>(null);
+  const canDone = profile?.role === 'owner' || profile?.role === 'manager' || profile?.role === 'store';
+  const canLog = profile?.role === 'owner' || profile?.role === 'manager';
+  const [detail, setDetail] = useState<{ html: string; row: AlertRow } | null>(null);
+  const [closeFor, setCloseFor] = useState<AlertRow | null>(null);
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('alerts-open') !== '0'; } catch { return true; } });
   const [filter, setFilter] = useState<Filter>('all');
   const [dropFor, setDropFor] = useState<AlertRow | null>(null);
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
-  async function openCount(id: string) { const d = await loadCountDetail(id); if (!d) { nav('/counts'); return; } setDetail(countDetailHtml(d)); }
+  async function openCount(a: AlertRow) { const d = await loadCountDetail(a.id); if (!d) { nav('/counts'); return; } setDetail({ html: countDetailHtml(d), row: a }); }
   const load = useCallback(async () => {
     const { data } = await supabase.from('alerts').select('*').is('done_at', null).order('created_at', { ascending: true }).limit(100);
     setRows((data as AlertRow[]) ?? []);
@@ -38,7 +41,7 @@ export function AlertsPanel() {
   const waiting = aged.filter((x) => x.a.drop_status === 'asked').length;
   const shown = aged.filter((x) => filter === 'all' || (filter === 'old' && x.age > DROP_AFTER) || (filter === 'wait' && x.a.drop_status === 'asked'));
   function toggle() { const v = !open; setOpen(v); try { localStorage.setItem('alerts-open', v ? '1' : '0'); } catch { /* ignore */ } }
-  async function done(id: string) { setRows((r) => r.filter((x) => x.id !== id)); await supabase.rpc('finish_alert', { p_id: id }); }
+  function startClose(a: AlertRow) { setDetail(null); setCloseFor(a); }
   async function sendDrop() {
     if (!dropFor) return; setBusy(true);
     try { const { error } = await supabase.rpc('alert_ask_drop', { p_id: dropFor.id, p_reason: why }); if (error) throw error; toast('Sent to the owner. It stays here until he approves.'); setDropFor(null); setWhy(''); void load(); }
@@ -58,6 +61,7 @@ export function AlertsPanel() {
         <div style={{ display: 'grid', gap: 10, padding: '0 14px 14px' }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{chip('all', `All (${rows.length})`)}{chip('old', `Older than ${DROP_AFTER} days (${old})`)}{chip('wait', `Waiting for owner (${waiting})`)}</div>
           {!shown.length && <p className="small muted">Nothing here.</p>}
+          {canLog && <button className="btn quiet" style={{ justifySelf: 'start' }} onClick={() => nav('/alert-log')}>Closed alerts log</button>}
           {shown.map(({ a, age }) => {
             const r = routeForAlert(a);
             const asked = a.drop_status === 'asked';
@@ -70,16 +74,22 @@ export function AlertsPanel() {
                   {a.drop_status === 'kept' && <p className="small" style={{ color: 'var(--warn)' }}>Owner says keep it open{a.drop_note ? ': ' + a.drop_note : ''}</p>}
                 </div>
                 <span className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  {a.source === 'count' ? <button className="btn primary" onClick={() => void openCount(a.id)}>See items</button> : r && <button className="btn primary" onClick={() => nav(r.to)}>{r.label}</button>}
+                  {a.source === 'count' ? <button className="btn primary" onClick={() => void openCount(a)}>See items</button> : r && <button className="btn primary" onClick={() => nav(r.to)}>{r.label}</button>}
                   {!asked && age > DROP_AFTER && !canDone && <button className="btn" onClick={() => { setDropFor(a); setWhy(''); }}>Ask to drop</button>}
-                  {canDone && <button className="btn secondary" onClick={() => void done(a.id)}>Done</button>}
+                  {canDone && <button className="btn secondary" onClick={() => startClose(a)}>Close</button>}
                 </span>
               </div>
             );
           })}
         </div>
       )}
-      {detail && <Sheet title="Counted higher than the books" onClose={() => setDetail(null)}><div dangerouslySetInnerHTML={{ __html: detail }} /></Sheet>}
+      {detail && (
+        <Sheet title="Counted higher than the books" onClose={() => setDetail(null)}
+          footer={canDone ? <span className="row" style={{ gap: 8 }}><button className="btn secondary floor" onClick={() => setDetail(null)}>Keep open</button><button className="btn primary floor" onClick={() => startClose(detail.row)}>Close it</button></span> : undefined}>
+          <div dangerouslySetInnerHTML={{ __html: detail.html }} />
+        </Sheet>
+      )}
+      {closeFor && <CloseAlertSheet id={closeFor.id} title={closeFor.title} onClose={() => setCloseFor(null)} onDone={() => { setRows((r) => r.filter((x) => x.id !== closeFor.id)); setCloseFor(null); void load(); }} />}
       {dropFor && (
         <Sheet title="Ask the owner to drop this" onClose={() => setDropFor(null)} footer={<button className="btn primary" disabled={busy || why.trim().length < 4} onClick={() => void sendDrop()}>{busy ? 'Sending…' : 'Send to owner for approval'}</button>}>
           <p className="small muted">{dropFor.title}. Open for {alertAge(dropFor.created_at)} days.</p>

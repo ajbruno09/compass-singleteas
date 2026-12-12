@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CloseAlertSheet } from '../components/CloseAlertSheet';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
@@ -44,6 +45,7 @@ export function OwnerDashboard() {
   const [pos, setPos] = useState<{ status: string; po_lines: { qty: number; unit_rate: number | null }[] }[]>([]);
   const [issues, setIssues] = useState<string[]>([]);
   const [sheet, setSheet] = useState<{ title: string; html: string } | null>(null);
+  const [closeAl, setCloseAl] = useState<{ id: string; title: string } | null>(null);
   const { items: health } = useHealth();
 
   const loadAlerts = async () => { const { data } = await supabase.from('alerts').select('id, level, title, body, created_at, source').is('done_at', null).order('created_at', { ascending: false }).limit(8); setAlerts((data as Al[]) ?? []); };
@@ -139,7 +141,7 @@ export function OwnerDashboard() {
     const AL: { id: string; cls: string; t: string; b: string; route: string | null; count?: boolean }[] = [
       ...overdueHealth.map((h) => ({ id: '', cls: 'm', t: `Store has not fixed: ${h.title.toLowerCase()}`, b: `Open ${h.age_days + 1} days.`, route: h.route as string | null })),
       ...alerts.map((a) => ({ id: a.id, cls: ['urgent', 'critical', 'sos'].includes(a.level) ? 'c' : 'm', t: a.title, b: a.body ?? '', route: routeForAlert(a)?.to ?? null, count: a.source === 'count' }))];
-    const al = AL.length ? AL.map((a) => `<div class="al ${a.cls === 'm' ? 'm' : ''}"><span class="sev"></span><div>${a.route ? `<b class="golink" data-go="${a.route}">${esc(a.t)}</b>` : `<b>${esc(a.t)}</b>`}<div class="sm mut">${esc(a.b)}</div></div><div class="go">${a.count && a.id ? `<button class="btn" data-count="${a.id}">Fix it</button>` : a.route ? `<button class="btn" data-go="${a.route}">Fix it</button>` : ''}${a.id ? `<button class="btn p" data-done="${a.id}">Mark done</button>` : ''}</div></div>`).join('') : '<div class="sm mut">Nothing is waiting for you.</div>';
+    const al = AL.length ? AL.map((a) => `<div class="al ${a.cls === 'm' ? 'm' : ''}"><span class="sev"></span><div>${a.route ? `<b class="golink" data-go="${a.route}">${esc(a.t)}</b>` : `<b>${esc(a.t)}</b>`}<div class="sm mut">${esc(a.b)}</div></div><div class="go">${a.count && a.id ? `<button class="btn" data-count="${a.id}">Fix it</button>` : a.route ? `<button class="btn" data-go="${a.route}">Fix it</button>` : ''}${a.id ? `<button class="btn p" data-done="${a.id}">Close</button>` : ''}</div></div>`).join('') : '<div class="sm mut">Nothing is waiting for you.</div>';
     const head = need ? `${hasSales && delta != null ? (delta >= 0 ? 'Sales are up' : 'Sales are down') + ', and ' : ''}${need} ${need === 1 ? 'thing needs' : 'things need'} you now.` : 'Nothing needs you right now.';
     return { csNote, latestLabel, kpis, bigA, depts, trend, tleg, cs, dots, money, al, head, dim: tot === 0, hasTot: tot > 0 };
   }, [sales, dayNet, inds, bills, alerts, stock, cost, pos, issues, counters, days, health]);
@@ -154,7 +156,7 @@ export function OwnerDashboard() {
     const go = t.closest('[data-go]') as HTMLElement | null;
     if (go) { nav(go.dataset.go!); return; }
     const done = t.closest('[data-done]') as HTMLElement | null;
-    if (done) void supabase.rpc('finish_alert', { p_id: done.dataset.done }).then(() => loadAlerts());
+    if (done) { setCloseAl({ id: done.dataset.done!, title: done.closest('.al')?.querySelector('b')?.textContent ?? 'Alert' }); return; }
   };
 
   return (
@@ -178,6 +180,7 @@ export function OwnerDashboard() {
       <div className="sec"><h2>Money</h2><div className="grid money" dangerouslySetInnerHTML={{ __html: html.money }} /></div>
       <div className="sec"><div className="card"><h2>Needs you now</h2><div dangerouslySetInnerHTML={{ __html: html.al }} /></div></div>
       <div className="sec"><div className="card"><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2>How much of this is real data</h2><button className="btn" onClick={() => setSheet({ title: 'Data readiness', html: `<table>${[['live', 'Indents, Store issues, Receive, SOS, closing counts, bills, alerts'], ['part', 'Daily sales (by hand), stock value (items with a price), prices'], ['wait', 'Food cost, contribution margin, wastage, counter stock, sales by counter from the POS']].map((r) => `<tr><td>${chip(r[0] as Tag)}</td><td>${r[1]}</td></tr>`).join('')}</table>` })}>See the list</button></div><div className="rd"><i style={{ width: '39%', background: 'var(--good)' }} /><i style={{ width: '26%', background: 'var(--warn)' }} /><i style={{ width: '35%', background: 'var(--line)' }} /></div><div className="sm mut">Green is live, amber is partly there, grey is still waiting.</div></div></div>
+      {closeAl && <CloseAlertSheet id={closeAl.id} title={closeAl.title} onClose={() => setCloseAl(null)} onDone={() => { setCloseAl(null); loadAlerts(); }} />}
       {sheet && <div className="back on" onClick={(e) => { if (e.target === e.currentTarget) setSheet(null); }}><div className="sheet"><div style={{ display: 'flex', justifyContent: 'space-between' }}><h2>{sheet.title}</h2><button className="btn" onClick={() => setSheet(null)}>Close</button></div><div dangerouslySetInnerHTML={{ __html: sheet.html }} /></div></div>}
       <span hidden>{profile?.id}</span>
     </div>
