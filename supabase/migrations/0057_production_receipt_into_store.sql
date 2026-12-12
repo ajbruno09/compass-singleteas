@@ -1,0 +1,2 @@
+-- Production receipts now land in the Store (location 1), not straight into the counter's stock. The Store then issues to counters.
+-- prod_set_status changed: the received movement goes to location 1. Batch 47 corrected (14 -> 1). Applied via MCP.
