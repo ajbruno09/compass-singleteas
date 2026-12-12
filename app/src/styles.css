@@ -413,6 +413,8 @@ tr.click { cursor: pointer; }
 .tile2 .i { color: var(--brand); }
 
 .btn.pick.on, .btn.secondary.pick[aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.btn[aria-pressed=true]:not(.pick) { background: var(--brand-soft); border-color: var(--brand); border-width: 2px; color: var(--brand); font-weight: 700; }
+.btn.floor[aria-pressed=true]:not(.pick)::before { content: '\2713\00a0'; }
 
 /* Gas screens: compact boxes */
 .gas { max-width: 480px; }
