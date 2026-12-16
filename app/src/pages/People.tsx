@@ -63,7 +63,7 @@ async function callAdmin(body: Record<string, unknown>) {
 
 type TeamKey = 'boh' | 'foh' | 'manager' | 'store' | 'accounts' | 'pos';
 const TEAMS: Record<TeamKey, { n: string; jobs: string[]; codes: string[] }> = {
-  boh: { n: 'BoH', jobs: ['Chef', 'KST'], codes: ['indian', 'south_indian', 'tandoor', 'continental', 'snacks', 'snacks_production', 'staff_food', 'snacks_frozen', 'kitchen_general'] },
+  boh: { n: 'BoH', jobs: ['Chef', 'KST'], codes: ['indian', 'south_indian', 'tandoor', 'continental', 'snacks', 'snacks_production', 'staff_food', 'snacks_frozen', 'kitchen_general', 'chinese'] },
   foh: { n: 'FoH', jobs: ['Captain', 'Steward', 'Stewardess', 'KST', 'Juice Barista', 'Tea Barista'], codes: ['hot_brew', 'cold_bev', 'pickup', 'foh_general'] },
   manager: { n: 'Management', jobs: ['General Manager', 'Floor Manager', 'Manager'], codes: [] },
   store: { n: 'Stores', jobs: ['Store Manager', 'Store Keeper'], codes: [] },
