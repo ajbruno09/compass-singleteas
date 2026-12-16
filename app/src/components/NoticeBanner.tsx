@@ -30,7 +30,7 @@ export function NoticeBanner() {
   if (!shown.length) return null;
   async function got(id: string) { setRead((s) => new Set(s).add(id)); await supabase.rpc('mark_notice_read', { p_id: id }); }
   return (
-    <div className="nt" style={{ display: 'grid', gap: 8, marginBottom: 14 }} aria-label="Notices">
+    <div className="nt" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, marginBottom: 14 }} aria-label="Notices">
       {shown.map((n) => (
         <div key={n.id} className="nt-banner">
           <span className="nt-ico"><Icon name="bell" size={18} stroke={1.8} /></span>
