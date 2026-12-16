@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { errText } from '../lib/format';
 import { useToast } from './Toast';
+import { RUN } from '../lib/runcost';
 
 // Owner dashboard band: month to date sales, expenses, profit, break even. Fixed costs come from Monthly costs.
 const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -9,7 +10,7 @@ const lk = (n: number) => (Math.abs(n) >= 100000 ? '₹' + (Math.round(n / 1000)
 const FACTOR: Record<string, number> = { monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 };
 const FREQ: Record<string, string> = { monthly: 'Every month', quarterly: 'Every 3 months', yearly: 'Every year' };
 // Running costs as a share of sales. Food cost waits for recipes, so it is an assumption for now.
-const RUN = { food: 34.2, gas: 2.0, pack: 1.0 };
+
 
 interface Cost { id: number; name: string; section: string; amount: number; frequency: string; to_verify: boolean; note: string | null; actual: number | null }
 interface Day { d: string; status: string; net: number; cc?: number }

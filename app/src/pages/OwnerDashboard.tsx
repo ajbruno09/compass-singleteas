@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { useHealth } from '../components/StoreCheck';
 import { MonthToDate } from '../components/MonthToDate';
+import { SalesChart } from '../components/SalesChart';
 import { HomeSpend } from '../components/HomeSpend';
 import { PurchasesMtd } from '../components/PurchasesMtd';
 import { PosTotal } from '../components/PosTotal';
@@ -173,8 +174,8 @@ export function OwnerDashboard() {
         <div><h2>Department performance</h2><div className="grid depts" dangerouslySetInnerHTML={{ __html: html.depts }} /></div>
         <div className="indcol"><div className="ih"><h2>Who raised indent on time</h2><span className="sm mut">Last 7 days</span></div><div className="card indcard"><div id="ind" dangerouslySetInnerHTML={{ __html: html.dots }} /></div></div>
       </div>
-      <div className="sec grid two">
-        <div className="card"><div style={{ display: 'flex', justifyContent: 'space-between' }}><h2>Sales and food cost, last 7 days</h2><span className="chip part">Partial</span></div><svg className="chart" viewBox="0 0 520 190" width="100%" dangerouslySetInnerHTML={{ __html: html.trend }} /><div className="sm mut" dangerouslySetInnerHTML={{ __html: html.tleg }} /></div>
+      <div className="sec"><SalesChart counters={counters} /></div>
+      <div className="sec">
         <div className="card"><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2>Sales by counter</h2><span className={'chip ' + (html.hasTot ? 'part' : 'wait')}>{html.hasTot ? 'Partial' : 'Waiting'}</span></div><table className={'cs' + (html.dim ? ' dim' : '')} dangerouslySetInnerHTML={{ __html: html.cs }} /><div className="sm mut" style={{ marginTop: 8 }}>{html.csNote}</div></div>
       </div>
       <div className="sec"><h2>Money</h2><div className="grid money" dangerouslySetInnerHTML={{ __html: html.money }} /></div>
