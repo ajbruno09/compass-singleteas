@@ -289,7 +289,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
   const [sure, setSure] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).then(({ data }) => { const d = ((data as { duty: string }[]) ?? []).map((x) => x.duty); setResp(d); setSaved(d); }); }, [person]);
-  useEffect(() => { if (!person) return; void supabase.from('prod_access').select('kind').eq('profile_id', person.id).then(({ data }) => { const k = ((data as { kind: string }[]) ?? []).map((x) => x.kind); setMakes(k); setMadeBefore(k); }); }, [person]);
+  useEffect(() => { if (!person) return; void supabase.from('prod_access').select('kind').eq('profile_id', person.id).then(({ data }) => { const k = ((data as { kind: string }[]) ?? []).map((x) => x.kind); setMakes(k); setMadeBefore(k); }); }, [person?.id]);
   useEffect(() => { if (!person) return; void supabase.rpc('people_activity', { p_profile: person.id, p_limit: 6 }).then(({ data }) => setRecent(Array.isArray(data) ? (data as ActRow[]) : [])); }, [person]);
   useEffect(() => { if (!person) return; void supabase.from('staff_package').select('food_monthly, stay_monthly').eq('profile_id', person.id).maybeSingle().then(({ data }) => { const d = data as { food_monthly: number; stay_monthly: number } | null; if (d) { setFood(d.food_monthly ? String(d.food_monthly) : ''); setStay(d.stay_monthly ? String(d.stay_monthly) : ''); } }); }, [person]);
 
