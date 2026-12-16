@@ -115,6 +115,7 @@ export function People() {
   const toast = useToast();
   const [rows, setRows] = useState<Person[]>([]);
   const [duties, setDuties] = useState<Record<string, string[]>>({});
+  const [makesMap, setMakesMap] = useState<Record<string, string[]>>({});
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
   const [myPin, setMyPin] = useState(false);
   const [invite, setInvite] = useState<InviteTarget | null>(null);
@@ -132,6 +133,10 @@ export function People() {
     const m: Record<string, string[]> = {};
     for (const r of (d.data as { duty: string; profile_id: string }[]) ?? []) (m[r.profile_id] ??= []).push(r.duty);
     setDuties(m);
+    const pa = await supabase.from('prod_access').select('profile_id, kind');
+    const mk: Record<string, string[]> = {};
+    for (const r of (pa.data as { profile_id: string; kind: string }[]) ?? []) (mk[r.profile_id] ??= []).push(r.kind);
+    setMakesMap(mk);
     const c = await supabase.rpc('cover_list');
     setCovers(Array.isArray(c.data) ? (c.data as CoverRow[]) : []);
     const a = await supabase.rpc('people_activity', { p_limit: 60 });
@@ -241,7 +246,7 @@ export function People() {
                   <div key={p.id} className="pp-rw" onClick={() => edit && setEditing(p)} style={edit ? undefined : { cursor: 'default' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}><Face p={p} size={30} /><span style={{ minWidth: 0 }}><span className="pp-nm">{p.full_name}</span><span className="pp-jb">{p.job_title || ROLE_LABEL[p.role]}</span></span></div>
                     <div className="pp-pl">{places}</div>
-                    <div className="pp-rs">{RESP.filter((r) => mine.includes(r.duty)).map((r) => <span key={r.duty} className="pp-chip g">{r.n}</span>)}
+                    <div className="pp-rs">{PROD_KINDS.filter((x) => (makesMap[p.id] ?? []).includes(x.k)).map((x) => <span key={x.k} className="pp-chip b">Makes {x.n}</span>)}{RESP.filter((r) => mine.includes(r.duty)).map((r) => <span key={r.duty} className="pp-chip g">{r.n}</span>)}
                       {covGroups.filter((c) => c.away === p.id).map((c) => <span key={c.key} className={'pp-chip ' + (c.from <= today ? 'a' : '')}>{c.from <= today ? `Away, ${c.cover_name} covering` : `Cover from ${dayLabel(c.from)}`}</span>)}
                       {covGroups.filter((c) => c.cover === p.id && c.from <= today).map((c) => <span key={c.key} className="pp-chip b">Covering {c.away_name}</span>)}</div>
                     <div className="pp-stt">{!p.active ? <span className="pp-chip r">Switched off</span> : st.tone === 'on' ? <><span className="pp-dot on" />Online now</> : st.tone === 'seen' ? <><span className="pp-dot" /><span style={{ color: 'var(--ink-3)' }}>{st.label}</span></> : st.tone === 'wait' ? <span className="pp-chip a">{st.label}</span> : <span className="pp-chip">Not invited yet</span>}</div>
