@@ -34,7 +34,7 @@ export function CounterSales() {
   const by = useMemo(() => {
     const m = new Map<string, Map<string, Item>>();
     for (const r of data?.rows ?? []) {
-      const gm = m.get(r.g) ?? new Map<string, Item>(); m.set(r.g, gm);
+      const gk = r.g.startsWith('Chinese') ? 'Chinese' : r.g; const gm = m.get(gk) ?? new Map<string, Item>(); m.set(gk, gm);
       const it = gm.get(r.item) ?? { item: r.item, byDay: {} }; gm.set(r.item, it);
       it.byDay[r.d] = (it.byDay[r.d] ?? 0) + Number(r.qty);
     }
