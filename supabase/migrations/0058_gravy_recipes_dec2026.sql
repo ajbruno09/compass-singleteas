@@ -1,0 +1,4 @@
+-- Applied via MCP on 2026-12-16 (note only). New gravy recipe book of 15 Dec 2026.
+-- Backups: bak_20261215_gravy_recipe_lines, bak_20261215_gravy_recipes.
+-- Chop Masala (663) 18 kg, Red Gravy (Makhani) (660) 22 kg, Yellow Gravy (657) 16 kg replaced/added.
+-- New items: Ginger Garlic Paste, Brown Onion Gravy (21 kg), White Gravy (12 kg). Item 660 renamed 'Red Gravy (Makhani)'.

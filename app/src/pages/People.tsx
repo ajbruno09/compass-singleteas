@@ -70,6 +70,7 @@ const TEAMS: Record<TeamKey, { n: string; jobs: string[]; codes: string[] }> = {
   accounts: { n: 'Accounts', jobs: ['Accounts Manager', 'Accounts Executive'], codes: [] },
   pos: { n: 'Closing only', jobs: [], codes: [] }
 };
+const PROD_KINDS = [{ k: 'gravy', n: 'Gravies' }, { k: 'snack', n: 'Snacks' }, { k: 'continental', n: 'Continental' }];
 const SHARED_CODES = ['party_order', 'general_supplies', 'gas_bank', 'home'];
 const RESP = [
   { duty: 'indents', n: 'Indents', d: 'Orders what the counter needs from the store', sees: 'Indents' },
@@ -279,6 +280,8 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
   const [resp, setResp] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [makes, setMakes] = useState<string[]>([]);
+  const [madeBefore, setMadeBefore] = useState<string[]>([]);
   const [recent, setRecent] = useState<ActRow[]>([]);
   const [food, setFood] = useState('');
   const [stay, setStay] = useState('');
@@ -286,6 +289,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
   const [sure, setSure] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { if (!person) return; void supabase.from('duty_people').select('duty').eq('profile_id', person.id).then(({ data }) => { const d = ((data as { duty: string }[]) ?? []).map((x) => x.duty); setResp(d); setSaved(d); }); }, [person]);
+  useEffect(() => { if (!person) return; void supabase.from('prod_access').select('kind').eq('profile_id', person.id).then(({ data }) => { const k = ((data as { kind: string }[]) ?? []).map((x) => x.kind); setMakes(k); setMadeBefore(k); }); }, [person]);
   useEffect(() => { if (!person) return; void supabase.rpc('people_activity', { p_profile: person.id, p_limit: 6 }).then(({ data }) => setRecent(Array.isArray(data) ? (data as ActRow[]) : [])); }, [person]);
   useEffect(() => { if (!person) return; void supabase.from('staff_package').select('food_monthly, stay_monthly').eq('profile_id', person.id).maybeSingle().then(({ data }) => { const d = data as { food_monthly: number; stay_monthly: number } | null; if (d) { setFood(d.food_monthly ? String(d.food_monthly) : ''); setStay(d.stay_monthly ? String(d.stay_monthly) : ''); } }); }, [person]);
 
@@ -311,6 +315,12 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
     }
   }
 
+  async function saveMakes(id: string) {
+    for (const k of PROD_KINDS.map((x) => x.k)) {
+      const was = madeBefore.includes(k), now = makes.includes(k);
+      if (was !== now) { const r = await supabase.rpc('prod_set_access', { p_profile: id, p_kind: k, p_on: now }); if (r.error) throw r.error; }
+    }
+  }
   async function save(invite: boolean) {
     setError('');
     if (!name.trim()) return setError('Please type the name.');
@@ -328,6 +338,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
         const up = await supabase.from('profiles').update({ team: tm, job_title: jt }).eq('id', res.id);
         if (up.error) throw up.error;
         await saveDuties(res.id);
+        await saveMakes(res.id);
         toast(`${name.trim()} added`);
         onSaved(invite ? { name: name.trim(), phone, lang, pin } : undefined);
         return;
@@ -340,6 +351,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
         if (locs.length) { const ins = await supabase.from('profile_locations').insert(locs.map((l) => ({ profile_id: person.id, location_id: l }))); if (ins.error) throw ins.error; }
       }
       await saveDuties(person.id);
+      await saveMakes(person.id);
       toast('Saved');
       onSaved();
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
@@ -381,6 +393,7 @@ function PersonPage({ person, covers, people, onChanged, onClose, onSaved, onInv
             <div className="pp-hint">A label only. Team and the switches below decide what they can open.</div>
           </div></div>}
           {hasPlaces && <div className="pp-fr"><div className="k">Works at</div><div className="pp-chips">{places.map((l) => <button key={l.id} className={'pp-pick' + (locs.includes(l.id) ? ' on' : '')} onClick={() => setLocs((p) => (p.includes(l.id) ? p.filter((x) => x !== l.id) : [...p, l.id]))}>{l.name}</button>)}</div></div>}
+          {team === 'boh' && <div className="pp-fr"><div className="k">Makes in Production</div><div className="pp-chips">{PROD_KINDS.map((x) => <button key={x.k} className={'pp-pick' + (makes.includes(x.k) ? ' on' : '')} aria-pressed={makes.includes(x.k)} onClick={() => setMakes((p) => (p.includes(x.k) ? p.filter((y) => y !== x.k) : [...p, x.k]))}>{x.n}</button>)}</div></div>}
           {team && <div className="pp-fr"><div className="k">Also looks after</div><div className="pp-rs2">
             {RESP.map((r) => <button key={r.duty} className={'pp-rc' + (resp.includes(r.duty) ? ' on' : '')} onClick={() => tg(r.duty)}><span className="pp-sw" /><span><b>{r.n}</b><span className="d">{r.d}</span></span></button>)}
           </div></div>}
