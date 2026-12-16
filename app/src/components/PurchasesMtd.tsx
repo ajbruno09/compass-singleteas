@@ -25,17 +25,17 @@ export function PurchasesMtd() {
     <tr key={m.id}><td>{m.grn}<div className="small muted">{m.vendor}</div></td><td>{dl(m.d)}</td><td className="r">{showBtn ? <button className="btn primary" onClick={() => setAddFor(m)}>Add bill</button> : <button className="btn" onClick={() => setAddFor(m)}>Add bill</button>}</td></tr>
   );
   return (
-    <div className="card" style={{ borderLeft: '5px solid var(--brand, #1B6A4D)', margin: '12px 0' }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}><b>Purchases, month to date</b><span className="chip" style={{ background: 'var(--sunken)' }}>{mon} to {d.day} {new Date(d.month_start + 'T12:00:00').toLocaleDateString('en-IN', { month: 'short' })}</span></div>
-      <div className="row" style={{ alignItems: 'flex-end', gap: 22, marginTop: 6 }}>
-        <div><div style={{ fontSize: 28 }} className="num">{rs(Number(d.billed))}</div><div className="small muted">From {d.bills} bill{d.bills === 1 ? '' : 's'}. Home purchases are not included.</div></div>
-        <div><div className="small muted">Average per day</div><div style={{ fontSize: 18 }} className="num">{rs(Number(d.billed) / Math.max(1, d.day))}</div></div>
+    <div className="card pairc" style={{ borderLeft: '4px solid var(--brand, #1B6A4D)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><b>Purchases, month to date</b><span className="chip" style={{ background: 'var(--sunken)' }}>{mon} to {d.day} {new Date(d.month_start + 'T12:00:00').toLocaleDateString('en-IN', { month: 'short' })}</span></div>
+      <div className="row" style={{ alignItems: 'flex-end', gap: 18, marginTop: 4 }}>
+        <div><div style={{ fontSize: 24, fontWeight: 600 }} className="num">{rs(Number(d.billed))}</div><div className="small muted">From {d.bills} bill{d.bills === 1 ? '' : 's'}, home not included</div></div>
+        <div><div className="small muted">Average per day</div><div style={{ fontSize: 16, fontWeight: 600 }} className="num">{rs(Number(d.billed) / Math.max(1, d.day))}</div></div>
       </div>
-      {days.length > 0 && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 56, marginTop: 10 }} aria-label="Billed purchases per day">{days.map((x) => <span key={x.d} title={`${dl(x.d)}: ${rs(Number(x.amt))}`} style={{ flex: 1, background: '#BFDACB', borderRadius: '4px 4px 0 0', height: `${Math.max(6, (Number(x.amt) / max) * 100)}%` }} />)}</div>}
+      {days.length > 0 && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 36, marginTop: 8 }} aria-label="Billed purchases per day">{days.map((x) => <span key={x.d} title={`${dl(x.d)}: ${rs(Number(x.amt))}`} style={{ flex: 1, background: '#BFDACB', borderRadius: '4px 4px 0 0', height: `${Math.max(6, (Number(x.amt) / max) * 100)}%` }} />)}</div>}
       {need.length > 0
-        ? <div className="banner warn" style={{ marginTop: 12 }}><b>{need.length} received deliver{need.length === 1 ? 'y has' : 'ies have'} no bill yet.</b> Their cost is not in the number above, so the real total is higher. <button className="btn quiet" style={{ padding: '0 4px', textDecoration: 'underline' }} onClick={() => setSheet('missing')}>Fix them</button></div>
-        : <div className="banner ok" style={{ marginTop: 12 }}>Every received delivery this month has a bill.</div>}
-      <div className="row" style={{ marginTop: 10 }}><button className="btn" onClick={() => setSheet('vendors')}>See vendors</button></div>
+        ? <div className="banner warn" style={{ marginTop: 8, padding: '6px 10px', fontSize: 12.5 }}><b>{need.length} received deliver{need.length === 1 ? 'y has' : 'ies have'} no bill yet.</b> Their cost is not in the number above, so the real total is higher. <button className="btn quiet" style={{ padding: '0 4px', textDecoration: 'underline' }} onClick={() => setSheet('missing')}>Fix them</button></div>
+        : <div className="banner ok" style={{ marginTop: 8, padding: '6px 10px', fontSize: 12.5 }}>Every received delivery this month has a bill.</div>}
+      <div className="row" style={{ marginTop: 8 }}><button className="btn" onClick={() => setSheet('vendors')}>See vendors</button></div>
       {sheet === 'vendors' && (
         <Sheet title="Purchases by vendor" onClose={() => setSheet(null)}>
           <table style={{ width: '100%' }}><thead><tr><th style={{ textAlign: 'left' }}>Vendor</th><th className="r">Bills</th><th className="r">Amount</th></tr></thead>

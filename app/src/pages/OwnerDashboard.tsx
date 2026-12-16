@@ -167,8 +167,7 @@ export function OwnerDashboard() {
       <PosTotal />
       <MonthToDate />
       <ApiCreditWarn />
-      <PurchasesMtd />
-      <HomeSpend />
+      <div className="pair"><PurchasesMtd /><HomeSpend /></div>
       <div className="sec kpisec"><h2>Key numbers</h2><div className="grid kpis" dangerouslySetInnerHTML={{ __html: html.kpis }} /></div>
       <div className="sec grid dd2">
         <div><h2>Department performance</h2><div className="grid depts" dangerouslySetInnerHTML={{ __html: html.depts }} /></div>

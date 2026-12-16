@@ -167,3 +167,9 @@
 .te .mtd #sr .srb{margin-top:auto;padding-top:10px}
 @media(max-width:800px){.te .mtd .rcol{grid-template-rows:auto}}
 .te table.cs td:first-child{white-space:nowrap}
+
+/* Purchases and Home spend sit side by side, compact. One column on a phone or when only one shows. */
+.te .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;margin:12px 0;align-items:stretch}
+.te .pairc{margin:0;padding:11px 14px}
+.te .pairc table.compact td,.te .pairc table.compact th{padding:3px 6px;font-size:12.5px}
+@media(max-width:760px){.te .pair{grid-template-columns:1fr}}
