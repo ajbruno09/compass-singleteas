@@ -23,14 +23,15 @@ const kfmt = (n: number) => { const a = Math.abs(n), sg = n < 0 ? '−' : ''; re
 const istToday = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })); return iso(d); };
 const RUN_PCT = RUN.food + RUN.gas + RUN.pack;
 
-export function SalesChart({ counters }: { counters: Counter[] }) {
+export function SalesChart({ counters, compact }: { counters: Counter[]; compact?: boolean }) {
   const [raw, setRaw] = useState<Raw | null>(null);
   const [err, setErr] = useState('');
   const [ctr, setCtr] = useState('all');
   const [per, setPer] = useState('cur');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [view, setView] = useState<'day' | 'run'>('day');
+  const [view, setView] = useState<'day' | 'run'>(compact ? 'run' : 'day');
+  const [showWk, setShowWk] = useState(false);
   const [mode, setMode] = useState<'chart' | 'table'>('chart');
   const [cmpOn, setCmpOn] = useState(false);
   const [hov, setHov] = useState<number | null>(null);
@@ -155,7 +156,7 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
     { l: 'Versus before', v: vsTxt, s: vsSub }];
 
   // chart series
-  const W = narrow ? 400 : 760, H = narrow ? 300 : 320, L = 50, R = 16, T = 20, B = 34;
+  const W = narrow ? 400 : compact ? 700 : 760, H = narrow ? 300 : compact ? 245 : 320, L = 50, R = 16, T = 20, B = 34;
   let ser: (number | null)[] = [], beSer: number[] | null = null, cmpSer: (number | null)[] | null = null, projSer: (number | null)[] | null = null;
   const n = ytd ? mpts.length : pts.length;
   if (ytd) { ser = mpts.map((p) => p.v); beSer = isAll ? mpts.map((p) => p.be) : null; }
@@ -205,9 +206,9 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
   const lx = hs != null ? (xs(hs) / W) * 100 : 0;
 
   return (
-    <div className="sc sc-card">
+    <div className={compact ? 'card sc sc-compact' : 'sc sc-card'}>
       <div className="sc-row">
-        <div><h1>Sales against break even</h1><div className="sc-sub">{ctrName} · net sales before tax</div></div>
+        <div>{compact ? <h2>Sales against break even</h2> : <h1>Sales against break even</h1>}<div className="sc-sub">{ctrName} · {compact ? title : 'net sales before tax'}</div></div>
         <div className="sc-ctl">
           <select aria-label="Counter" value={ctr} onChange={(e) => { setCtr(e.target.value); setHov(null); }}>{ctrOpts.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
           <select aria-label="Period" value={per} onChange={(e) => pickPer(e.target.value)}>{opts.map((o) => <option key={o.v} value={o.v} disabled={o.off}>{o.t}</option>)}</select>
@@ -216,15 +217,17 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
       </div>
       {per === 'custom' && <div className="sc-custom">From <input type="date" value={from} min={M.first} max={M.today} onChange={(e) => setFrom(e.target.value)} /> to <input type="date" value={to} min={M.first} max={M.today} onChange={(e) => setTo(e.target.value)} /></div>}
       {nd === 0 ? <div className="sc-empty">No sales loaded for this period.</div> : <>
+        {compact ? <div className="sc-line"><span className={'sc-pill ' + pillCls}>{pillTxt}</span><span className="sc-hs" dangerouslySetInnerHTML={{ __html: proj }} /></div> : <>
         <div className="sc-hero">
           <div><div className="sc-hl">Net sales, {title}</div><div className="sc-big">{inr(tot)}</div><div className="sc-hs">{nd} trading {nd === 1 ? 'day' : 'days'}</div></div>
           <div className="sc-hr"><span className={'sc-pill ' + pillCls}>{pillTxt}</span><div className="sc-hs" dangerouslySetInnerHTML={{ __html: proj }} /></div>
         </div>
         <div className="sc-kpis">{kp.map((a) => <div className="sc-kp" key={a.l}><div className="l">{a.l}</div><div className="v">{a.v}</div><div className="s">{a.s}</div>{a.meter != null && <div className="sc-meter" aria-hidden="true"><i style={{ width: a.meter + '%' }} /></div>}</div>)}</div>
+        </>}
         {mode === 'chart' ? <>
           <div className="sc-tb">
             <div className="sc-seg"><button className={view === 'day' ? 'on' : ''} onClick={() => setView('day')}>Day by day</button><button className={view === 'run' ? 'on' : ''} disabled={ytd} onClick={() => setView('run')}>Running total</button></div>
-            <label className={'sc-tog' + (canCmp ? '' : ' off')}><input type="checkbox" disabled={!canCmp} checked={showC} onChange={(e) => setCmpOn(e.target.checked)} /> Compare with the period before</label>
+            <div className="sc-ctl">{compact && wk && <button className="sc-link" onClick={() => setShowWk(!showWk)}>{showWk ? 'Hide weekdays' : 'Weekdays'}</button>}<label className={'sc-tog' + (canCmp ? '' : ' off')}><input type="checkbox" disabled={!canCmp} checked={showC} onChange={(e) => setCmpOn(e.target.checked)} /> Compare with the period before</label></div>
           </div>
           <div className="sc-cw">
             <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Sales chart, ${ctrName}, ${title}`}>
@@ -233,7 +236,7 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
               {cmpSer && <path d={path(cmpSer)} fill="none" style={{ stroke: 'var(--sc-ink3)' }} strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" />}
               {!ytd && lp.length > 1 && <path d={`${path(ser)} L${xs(lp[lp.length - 1].i)} ${ys(0)} L${xs(lp[0].i)} ${ys(0)} Z`} style={{ fill: 'var(--sc-s10)' }} />}
               {beSer && <><path d={path(beSer)} fill="none" style={{ stroke: 'var(--sc-ink2)' }} strokeWidth={1.5} strokeDasharray="6 4" />
-                <text x={W - R} y={ys(beSer[beSer.length - 1]) - 8} textAnchor="end" style={{ fill: 'var(--sc-ink)' }}>{runV ? 'Break even path ' + kfmt(beSer[beSer.length - 1]) : 'Break even ' + kfmt(beSer[beSer.length - 1]) + ' a day'}</text></>}
+                {!runV && <text x={W - R} y={ys(beSer[beSer.length - 1]) - 8} textAnchor="end" style={{ fill: 'var(--sc-ink)' }}>{'Break even ' + kfmt(beSer[beSer.length - 1]) + ' a day'}</text>}</>}
               {projSer && <path d={path(projSer)} fill="none" style={{ stroke: 'var(--sc-s)' }} strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" />}
               <path d={path(ser)} fill="none" style={{ stroke: 'var(--sc-s)' }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
               {lp.map((o) => {
@@ -242,7 +245,7 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
                 const r = ytd ? 6 : dense ? 4 : 5;
                 return <g key={o.i}><circle cx={xs(o.i)} cy={ys(o.v)} r={r + 2} style={{ fill: 'var(--sc-surface)' }} />{below ? <circle cx={xs(o.i)} cy={ys(o.v)} r={r} style={{ fill: 'var(--sc-surface)', stroke: 'var(--sc-bad)' }} strokeWidth={2} /> : <circle cx={xs(o.i)} cy={ys(o.v)} r={r} style={{ fill: 'var(--sc-s)' }} />}</g>;
               })}
-              {endPt && !ytd && (xs(endPt.i) < W - R - 60 ? <text x={xs(endPt.i) + 13} y={ys(endPt.v) + 4} style={{ fill: 'var(--sc-ink)', fontWeight: 600 }}>{kfmt(endPt.v)}</text> : <text x={xs(endPt.i)} y={ys(endPt.v) - 14} textAnchor="end" style={{ fill: 'var(--sc-ink)', fontWeight: 600 }}>{kfmt(endPt.v)}</text>)}
+              {endPt && !ytd && (runV ? <text x={xs(endPt.i)} y={ys(endPt.v) + 22} textAnchor={xs(endPt.i) > W - R - 60 ? 'end' : 'middle'} style={{ fill: 'var(--sc-ink)', fontWeight: 600 }}>{kfmt(endPt.v)}</text> : xs(endPt.i) < W - R - 60 ? <text x={xs(endPt.i) + 13} y={ys(endPt.v) + 4} style={{ fill: 'var(--sc-ink)', fontWeight: 600 }}>{kfmt(endPt.v)}</text> : <text x={xs(endPt.i)} y={ys(endPt.v) - 14} textAnchor="end" style={{ fill: 'var(--sc-ink)', fontWeight: 600 }}>{kfmt(endPt.v)}</text>)}
               {ytd && lp.map((o) => <text key={'v' + o.i} x={xs(o.i)} y={ys(o.v) - 14} textAnchor="middle" style={{ fill: 'var(--sc-ink)', fontWeight: 600 }}>{kfmt(o.v)}</text>)}
               {!ytd && !runV && pts.map((p, i) => (p.v == null && p.covered && p.s <= M.last) ? <text key={'x' + i} x={xs(i)} y={ys(0) - 5} textAnchor="middle" style={{ fill: 'var(--sc-ink3)', fontSize: 11 }}>×</text> : null)}
               {hs != null && <line x1={xs(hs)} x2={xs(hs)} y1={T} y2={H - B} style={{ stroke: 'var(--sc-ink3)' }} strokeWidth={1} strokeOpacity={0.6} />}
@@ -252,13 +255,14 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
           </div>
           <div className="sc-key">
             {isAll && !runV && !ytd && <><span><i className="sc-kd" />At or above break even</span><span><i className="sc-kd h" />Below break even</span></>}
+            {runV && beSer && <span><i className="sc-kl b" />Break even path, {kfmt(beSer[beSer.length - 1])} by month end</span>}
             {projSer && <span><i className="sc-kl" />At this pace</span>}
             {cmpSer && <span><i className="sc-kl c" />Period before</span>}
             {!ytd && !runV && <span>× Closed day</span>}
             <span className="mut">Food cost line: coming soon</span>
             {ytd && <span className="mut">The current month is still in progress</span>}
           </div>
-          {wk && <div className="sc-wk">
+          {wk && (!compact || showWk) && <div className="sc-wk">
             <h3>Which weekdays carry the cafe</h3>
             <div className="sc-sub">Average {isAll ? 'net sales' : ctrName + ' sales'} by weekday in this period. Best weekday: <b style={{ color: 'var(--sc-ink)' }}>{wk.bestW != null ? WD[wk.bestW] : '—'}</b>.</div>
             <div className="sc-wkg">{wk.order.map((w) => { const a = wk.avg[w]; return a == null ? <div className="sc-wkc" key={w}><div className="sc-wkb" /><b>—</b>{WD[w]}</div> : <div className="sc-wkc" key={w}><div className="sc-wkb"><i className={isAll && a < wk.beA ? 'low' : ''} style={{ height: a / wk.mxw * 100 + '%' }} />{isAll && <u style={{ bottom: wk.beA / wk.mxw * 100 + '%' }} />}</div><b>{kfmt(a)}</b>{WD[w]}<small>{wk.cnt[w]} {wk.cnt[w] === 1 ? 'day' : 'days'}</small></div>; })}</div>
@@ -271,7 +275,7 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
               {pts.filter((p) => p.covered).map((p) => <tr key={p.s}><td>{WD[dt(p.s).getDay()]} {fmt(p.s)}</td><td>{p.v == null ? <span className="mut">Closed</span> : inr(p.v)}</td>{isAll && <><td>{inr(p.be)}</td><td className={p.v == null || p.v < p.be ? 'dn' : 'up'}>{p.v == null ? '−' + inr(p.be) : (p.v >= p.be ? '+' : '−') + inr(Math.abs(p.v - p.be))}</td></>}</tr>)}</>}
         </tbody></table></div>}
       </>}
-      <details><summary>How break even is worked out</summary>
+      {!compact && <details><summary>How break even is worked out</summary>
         <table><tbody>
           <tr><td>Fixed costs a month: salaries, staff living, rent, power, water and the rest, from Monthly costs</td><td>{inr(M.fixed)}</td></tr>
           <tr><td>Running costs as a share of sales: food {RUN.food}% (assumed), gas {RUN.gas}%, packaging {RUN.pack}%, plus Cakes By M's 70%</td><td>{((1 - M.cmOf(curKey)) * 100).toFixed(1)}%</td></tr>
@@ -279,7 +283,7 @@ export function SalesChart({ counters }: { counters: Counter[] }) {
           <tr><td>Break even a day, spread over every day of the month</td><td>{inr(M.beDay(`${curKey}-01`))} ({dim(`${curKey}-01`)} days)</td></tr>
         </tbody></table>
         <p style={{ margin: '10px 0 0', lineHeight: 1.5 }}>A day above the line paid its share of the month's costs. Closed days still carry their share of rent and salaries. Food cost is an assumption until recipes feed in, so the line will move when real food cost arrives. Earlier months use today's monthly costs.</p>
-      </details>
+      </details>}
     </div>
   );
 }

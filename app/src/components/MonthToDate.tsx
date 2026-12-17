@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase';
 import { errText } from '../lib/format';
 import { useToast } from './Toast';
 import { RUN } from '../lib/runcost';
+import { SalesChart } from './SalesChart';
+import { useSession } from '../lib/session';
 
 // Owner dashboard band: month to date sales, expenses, profit, break even. Fixed costs come from Monthly costs.
 const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -22,6 +24,8 @@ const eff = (c: Cost) => (c.actual != null ? Number(c.actual) : Number(c.amount)
 
 export function MonthToDate() {
   const toast = useToast();
+  const { locations } = useSession();
+  const counters = useMemo(() => locations.filter((l) => l.kind === 'department' && l.active), [locations]);
   const [m, setM] = useState<Mtd | null>(null);
   const [open, setOpen] = useState(false);
   const [log, setLog] = useState<LogRow[]>([]);
@@ -66,15 +70,6 @@ export function MonthToDate() {
   const ok = c.gap >= 0;
   const noData = c.openDays === 0;
 
-  // chart
-  const W = 640, H = 230, l = 46, r = 14, t = 12, b = 26, pw = W - l - r, ph = H - t - b;
-  const mx = Math.max(200000, Math.ceil(Math.max(c.BE, c.proj, c.sales) * 1.06 / 200000) * 200000);
-  const X = (d: number) => l + d / c.dim * pw; const Y = (v: number) => t + ph - v / mx * ph;
-  let run = 0; const pts = [`${X(0)},${Y(0)}`];
-  for (let i = 1; i <= c.done; i++) { const d = `${m.month_start.slice(0, 8)}${String(i).padStart(2, '0')}`; run += Number(m.days.find((x) => x.d === d && x.status === 'open')?.net ?? 0); pts.push(`${X(i)},${Y(run)}`); }
-  const gapCol = ok ? 'var(--good)' : 'var(--bad)';
-  const grid = Array.from({ length: mx / 200000 + 1 }, (_, i) => 200000 * i).map((v) => <g key={v}><line x1={l} x2={W - r} y1={Y(v)} y2={Y(v)} stroke="var(--line)" /><text x={l - 6} y={Y(v) + 3} textAnchor="end">{v ? lk(v) : 0}</text></g>);
-
   // Staff costs are grouped into one line each, as in the approved mock. Everything else is listed on its own.
   const GROUP: Record<string, string> = { Salaries: 'Salaries, all staff', 'Staff living': 'Staff accommodation and living' };
   const flMap = new Map<string, number>();
@@ -110,21 +105,7 @@ export function MonthToDate() {
         <div className="card mmiss"><div className="sm mut">No sales report for {c.missing.map(pretty).join(', ')}. Was the cafe shut? A report that arrives later fills the day in by itself.</div><div className="mbtns">{c.missing.map((d) => <button key={d} className="btn" onClick={() => closedDay(d)}>{pretty(d)}: we were closed</button>)}</div></div>
       )}
       <div className="grid two mrow">
-        <div className="card"><div className="mrh"><h2>Sales against break even, this month</h2><span className={'chip ' + (ok ? 'ok' : 'crit')}>{ok ? 'Ahead of break even' : 'Behind break even'}</span></div>
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%">
-            {grid}
-            {[1, 5, 10, 15, 20, 25, 30].filter((d) => d <= c.dim).map((d) => <text key={d} x={X(d)} y={H - 8} textAnchor="middle">{d}</text>)}
-            <line x1={X(0)} y1={Y(0)} x2={X(c.dim)} y2={Y(c.BE)} stroke="var(--acc2)" strokeWidth="2" strokeDasharray="5 4" />
-            <line x1={X(c.done)} y1={Y(c.sales)} x2={X(c.dim)} y2={Y(c.proj)} stroke="var(--acc)" strokeWidth="2" strokeDasharray="2 4" opacity=".7" />
-            <polyline points={pts.join(' ')} fill="none" stroke="var(--acc)" strokeWidth="2.6" strokeLinejoin="round" />
-            <line x1={X(c.done)} x2={X(c.done)} y1={Y(c.beTD)} y2={Y(c.sales)} stroke={gapCol} strokeWidth="5" strokeLinecap="round" />
-            <circle cx={X(c.done)} cy={Y(c.sales)} r="4.5" fill="var(--acc)" />
-            <text x={X(c.done) + 8} y={Y(c.sales) - 8} style={{ fill: 'var(--ink)' }}>{lk(c.sales)}</text>
-            <text x={X(c.dim)} y={Y(c.BE) + (c.proj >= c.BE ? 26 : -8)} textAnchor="end" style={{ fill: 'var(--acc2)' }}>Break even {lk(c.BE)}</text>
-            <text x={X(c.dim)} y={Y(c.proj) + (c.proj >= c.BE ? -8 : 26)} textAnchor="end">Month end at this pace {lk(c.proj)}</text>
-          </svg>
-          <div className="eq"><span><span style={{ color: 'var(--acc)' }}>━</span> Sales so far</span><span><span style={{ color: 'var(--acc2)' }}>╌╌</span> Break even path</span><span><span style={{ color: 'var(--acc)' }}>···</span> At this pace</span><span style={{ color: gapCol }}>▌ {ok ? 'Ahead' : 'Shortage'} {inr(Math.abs(c.gap))}</span></div>
-        </div>
+        <SalesChart compact counters={counters} />
         <div className="card"><h2>What it takes to break even</h2><div style={{ marginTop: 8 }}>
           {needRows.map((x, i) => <div key={x[0]} className="nrow" style={i ? { borderTop: '1px solid var(--line)' } : undefined}><span className="mut sm">{x[0]}</span><span className="num" style={{ textAlign: 'right' }}>{x[1]}</span></div>)}
           <div className="note">{c.proj >= c.BE ? `At this pace the month ends above break even by ${lk(c.proj - c.BE)}.` : `At this pace the month ends ${lk(c.BE - c.proj)} short of break even.`}{c.closedDays > 0 ? ` ${c.closedDays} closed ${c.closedDays === 1 ? 'day' : 'days'} so far, and rent and salaries still ran on them.` : ''}</div>

@@ -1,0 +1,2 @@
+-- The sales chart now counts a day as net sales plus container charge, exactly like the Month to date band, so both always show the same total.
+-- (Function body replaced in the database; see 0059 for the full definition. Only the 'days' amount changed.)

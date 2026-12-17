@@ -55,3 +55,18 @@
 .sc details table{border-collapse:collapse;margin-top:10px;width:100%;max-width:560px}.sc details td{padding:6px 0;border-bottom:1px solid var(--sc-hair);vertical-align:top}.sc details td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:14px;color:var(--sc-ink)}
 .sc-empty{padding:50px 0;text-align:center;color:var(--sc-ink2)}
 @media(max-width:760px){.sc-big{font-size:42px}.sc-kpis{grid-template-columns:repeat(2,1fr)}.sc-kp:nth-child(3){padding-left:0;border-left:0}.sc-kp:nth-child(n+3){border-top:1px solid var(--sc-hair)}.sc-hr{text-align:left}.sc.sc-card{padding:16px}}
+
+/* Compact version inside the Month to date band: same slot and size as the old chart */
+.sc.sc-compact{color:var(--sc-ink)}
+.sc-compact select,.sc-compact input[type=date]{height:30px;font-size:12.5px}
+.sc-compact .sc-seg button{height:26px;font-size:12.5px;padding:0 10px}
+.sc-compact .sc-line{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 0}
+.sc-compact .sc-line .sc-hs{margin:0}
+.sc-compact .sc-pill{padding:4px 11px;font-size:13px}
+.sc-compact .sc-tb{margin:8px 0 2px}
+.sc-compact .sc-key{margin-top:4px;font-size:12px}
+.sc-compact .sc-tw{max-height:250px}
+.sc-compact .sc-wk{margin-top:12px;padding-top:12px}
+.sc-link{background:none;border:0;color:var(--sc-s);font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;padding:4px 2px;width:auto}
+.sc-link:hover{text-decoration:underline}
+.sc-kl.b{border-top:1.5px dashed var(--sc-ink2)}

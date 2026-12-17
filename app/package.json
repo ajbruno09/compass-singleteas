@@ -1,7 +1,7 @@
 {
   "name": "compass",
   "private": true,
-  "version": "5.187",
+  "version": "5.188",
   "type": "module",
   "scripts": {
     "dev": "vite",
