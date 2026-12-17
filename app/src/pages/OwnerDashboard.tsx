@@ -58,7 +58,7 @@ export function OwnerDashboard() {
         supabase.from('items').select('id, last_cost').not('last_cost', 'is', null),
         supabase.from('stock_on_hand').select('location_id, item_id, qty'),
         supabase.from('purchase_orders').select('status, po_lines(qty, unit_rate)').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).neq('status', 'draft'),
-        supabase.from('issues').select('status').gte('issued_at', new Date(Date.now() - 14 * 864e5).toISOString()),
+        supabase.from('issues').select('status, confirmed_at').gte('issued_at', new Date(Date.now() - 14 * 864e5).toISOString()),
         supabase.rpc('day_net_sales', { p_from: monthStart < istDate(-13) ? monthStart : istDate(-13), p_to: today }),
       ]);
       setDayNet(Object.fromEntries(((Array.isArray(dn.data) ? dn.data : []) as { d: string; amount: number }[]).map((r) => [r.d, Number(r.amount)])));
@@ -66,7 +66,7 @@ export function OwnerDashboard() {
       setBills(((bal.data as typeof bills) ?? []).map((b) => ({ balance: Number(b.balance), due_date: b.due_date })));
       setCost(Object.fromEntries(((pr.data as { id: number; last_cost: number }[]) ?? []).map((x) => [x.id, Number(x.last_cost)])));
       setStock(((so.data as typeof stock) ?? []).map((x) => ({ ...x, qty: Number(x.qty) })));
-      setPos((po.data as typeof pos) ?? []); setIssues(((iss.data as { status: string }[]) ?? []).map((x) => x.status));
+      setPos((po.data as typeof pos) ?? []); setIssues(((iss.data as { status: string; confirmed_at: string | null }[]) ?? []).map((x) => (x.confirmed_at ? 'confirmed' : x.status)));
       void loadAlerts();
     })();
   }, [days]);
