@@ -9,7 +9,6 @@ import { HomeSpend } from '../components/HomeSpend';
 import { PurchasesMtd } from '../components/PurchasesMtd';
 import { PosTotal } from '../components/PosTotal';
 import { DropRequests } from '../components/DropRequests';
-import { ApiCreditWarn } from '../components/ApiCredit';
 import { routeForAlert } from '../lib/alertRoutes';
 import { loadCountDetail, countDetailHtml } from '../lib/countDetail';
 import '../te.css';
@@ -165,7 +164,6 @@ export function OwnerDashboard() {
       <DropRequests />
       <PosTotal />
       <MonthToDate />
-      <ApiCreditWarn />
       <div className="pair"><PurchasesMtd /><HomeSpend /></div>
       <div className="sec kpisec"><h2>Key numbers</h2><div className="grid kpis" dangerouslySetInnerHTML={{ __html: html.kpis }} /></div>
       <div className="sec grid dd2">

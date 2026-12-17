@@ -5,6 +5,7 @@ import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { useSession } from '../lib/session';
 import { readBill, type BillRead, type BillLine } from '../lib/readBill';
+import { ApiCreditWarn } from '../components/ApiCredit';
 
 interface Item { id: number; name: string; unit: string; show_as?: string | null; purchase_factor?: number | null; pack_name?: string | null; count_unit?: string | null; pcs_per_portion?: number | null; last_cost?: number | null }
 // Chicken portions are for counters. The store receives those in kg.
@@ -150,6 +151,7 @@ export function AddBillSheet({ grn, vendorName, onClose, onDone }: { grn: Pendin
   }
   return (
     <Sheet title={`Bill for ${vendorName} · ${grn.grn_number}`} onClose={onClose} footer={<button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save bill'}</button>}>
+      <ApiCreditWarn />
       <BillPicker files={files} setFiles={setFiles} />
       {(br.reading || br.note) && <p className="small muted" role="status">{br.reading ? 'Reading the bill…' : br.note}</p>}
       <div className="row" style={{ gap: 12 }}>

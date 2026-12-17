@@ -21,7 +21,7 @@ export function HomeSpend() {
         <div><span className="small muted">Last month</span><div style={{ fontSize: 17, fontWeight: 600 }}>{rs(Number(d.last_month))}</div></div>
         <div><span className="small muted">Items issued today</span><div style={{ fontSize: 17, fontWeight: 600 }}>{d.today_items}</div></div>
       </div>
-      {d.days.length > 0 && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 36, marginTop: 8 }} aria-label="Home spend per day">{d.days.map((x) => <span key={x.d} title={`${x.d}: ${rs(Number(x.amt))}`} style={{ flex: 1, background: '#BFAEE0', borderRadius: '4px 4px 0 0', height: `${Math.max(6, (Number(x.amt) / max) * 100)}%` }} />)}</div>}
+      {d.days.length > 0 && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 36, marginTop: 8 }} aria-label="Home spend per day">{d.days.map((x) => <span key={x.d} title={`${x.d}: ${rs(Number(x.amt))}`} style={{ flex: 1, maxWidth: 28, background: '#BFAEE0', borderRadius: '4px 4px 0 0', height: `${Math.max(6, (Number(x.amt) / max) * 100)}%` }} />)}</div>}
       {d.items.length > 0 && (
         <table className="compact" style={{ marginTop: 8, width: '100%' }}>
           <thead><tr><th style={{ textAlign: 'left' }}>Item</th><th className="r">This month</th><th className="r">Cost</th></tr></thead>
