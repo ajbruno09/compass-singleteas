@@ -179,10 +179,10 @@ export function IndentPage() {
   const win = windowState(rem);
   const reopenOpen = !!indent?.reopen_until && now < Date.parse(indent.reopen_until);
   const winChip = reopenOpen ? <span className="chip done">{t('Open until {time}', { time: timeOf(new Date(Date.parse(indent!.reopen_until as string)).toISOString()) })}</span>
-    : win === 'open' ? <span className="chip done">{t('Open until {time}', { time: clock12(rem.indent_due ?? '17:00') })}</span>
-    : win === 'early' ? <span className="chip due">{t('Opens {time}, you can start now', { time: clock12(rem.indent_open ?? '15:30') })}</span>
+    : win === 'open' ? <span className="chip done">{t('Open until {time}', { time: clock12(rem.indent_due ?? '23:00') })}</span>
+    : win === 'early' ? <span className="chip due">{t('Opens {time}, you can start now', { time: clock12(rem.indent_open ?? '21:00') })}</span>
     : indent && sealed ? <span className="chip late">{t('Closed')}</span>
-    : <span className="chip late">{indent ? t('Late. Closes at {time}', { time: timeOf(new Date(sealTime(indent.for_date, rem)).toISOString()) }) : t('Past {time}, send as soon as you can', { time: clock12(rem.indent_due ?? '17:00') })}</span>;
+    : <span className="chip late">{indent ? t('Late. Closes at {time}', { time: timeOf(new Date(sealTime(indent.for_date, rem)).toISOString()) }) : t('Past {time}, send as soon as you can', { time: clock12(rem.indent_due ?? '23:00') })}</span>;
 
   const visible = useMemo(() => {
     if (view.kind === 'search') {

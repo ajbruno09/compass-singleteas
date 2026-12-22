@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { errText } from '../lib/format';
-import { dayLabel, timeOf, windowState, type Reminders } from '../lib/ist';
+import { clock12, dayLabel, timeOf, windowState, type Reminders } from '../lib/ist';
 import { qty as fmtQty } from '../lib/format';
 import type { Group } from '../lib/types';
 import { DatePicker } from '../components/DatePicker';
@@ -152,7 +152,7 @@ export function Indents() {
           </div>
         );
       })}
-      {late && missing.length > 0 && <p className="banner bad">Past 5:00 pm. Still waiting on: {missing.map((m) => m.name).join(', ')}.</p>}
+      {late && missing.length > 0 && <p className="banner bad">Past {clock12(rem.indent_due ?? '23:00')}. Still waiting on: {missing.map((m) => m.name).join(', ')}.</p>}
       {isTomorrow && ([
         { loc: storeLoc, title: 'Store indent', sub: 'Bakery and Fuel, ordered by the store', btn: 'Raise store indent', show: isOwner || profile?.role === 'store' },
         { loc: homeLoc, title: 'Home indent', sub: 'Personal, kept out of the cafe buying and costing', btn: 'Raise home indent', show: isOwner }

@@ -135,7 +135,7 @@ export function StaffHome() {
         const names = (xs: typeof myLocations) => xs.map((l) => l.name).join(', ');
         const rows: { k: string; e: string; label: string; chip: string; cls: string; sub?: string; go: () => void }[] = [];
         if (notSent.length) rows.push({ k: 'ind', e: 'note', label: 'Send indent', cls: win === 'late' ? 'late' : 'due', go: () => nav(`/indent?loc=${notSent[0].id}`),
-          chip: many ? `${notSent.length} left` : win === 'early' ? `From ${clock12(rem.indent_open ?? '15:30')}` : win === 'late' ? 'Late, send now' : `Due ${clock12(rem.indent_due ?? '17:00')}`, sub: many ? names(notSent) : undefined });
+          chip: many ? `${notSent.length} left` : win === 'early' ? `From ${clock12(rem.indent_open ?? '21:00')}` : win === 'late' ? 'Late, send now' : `Due ${clock12(rem.indent_due ?? '23:00')}`, sub: many ? names(notSent) : undefined });
         if (dailyLeft.length) rows.push({ k: 'dc', e: 'calbars', label: 'Do daily closing', cls: 'late', go: () => nav('/closing'),
           chip: many ? `${dailyLeft.length} left` : daily[dailyLeft[0].id] ? 'Started' : 'Due tonight', sub: many ? names(dailyLeft) : undefined });
         if (weeklyLeft.length) rows.push({ k: 'wc', e: 'cal', label: 'Do weekly closing', cls: 'late', go: () => nav('/closing'),
