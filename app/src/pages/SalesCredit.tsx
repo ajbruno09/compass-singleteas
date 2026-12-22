@@ -6,8 +6,9 @@ import { useToast } from '../components/Toast';
 import '../people.css';
 
 interface Chef { id: string; name: string; sub: string }
-interface Row { category: string; item: string; net: number; is_set: boolean; profile_id: string | null }
+interface Row { category: string; item: string; net: number; is_set: boolean; profile_id: string | null; mixed?: boolean }
 const NONE = '__none';
+const MIX = '__mix';
 const key = (r: { category: string; item: string }) => r.category + '\u0001' + r.item;
 const rs = (n: number) => 'Rs ' + Math.round(n).toLocaleString('en-IN');
 
@@ -30,7 +31,7 @@ export function SalesCredit() {
     if (c.error || l.error) { toast(errText(c.error ?? l.error)); return; }
     const rr = (l.data as Row[]) ?? [];
     const m: Record<string, string | null> = {};
-    rr.forEach((r) => { m[key(r)] = r.is_set ? (r.profile_id ?? NONE) : null; });
+    rr.forEach((r) => { m[key(r)] = r.is_set ? (r.mixed ? MIX : (r.profile_id ?? NONE)) : null; });
     setChefs((c.data as Chef[]) ?? []); setRows(rr); setCur(m); setSaved(m); setLoaded(true);
   }
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
@@ -53,7 +54,7 @@ export function SalesCredit() {
 
   async function save() {
     setBusy(true);
-    const payload = changed.filter((r) => cur[key(r)] != null).map((r) => ({ category: r.category, item: r.item, profile_id: cur[key(r)] === NONE ? null : cur[key(r)] }));
+    const payload = changed.filter((r) => cur[key(r)] != null).map((r) => ({ category: r.category, item: r.item, profile_id: cur[key(r)] === NONE || cur[key(r)] === MIX ? null : cur[key(r)], mixed: cur[key(r)] === MIX }));
     const { error } = await supabase.rpc('credit_save', { p_rows: payload });
     setBusy(false);
     if (error) { toast(errText(error)); return; }
@@ -68,7 +69,7 @@ export function SalesCredit() {
   const sel = (v: string | null, onChange: (v: string) => void, mixed = false) => (
     <select className="pp-in sc-pick" value={mixed ? '__m' : v ?? ''} onChange={(e) => onChange(e.target.value)} onClick={(e) => e.stopPropagation()}>
       {mixed && <option value="__m" disabled>Mixed</option>}{v == null && !mixed && <option value="" disabled>Not set</option>}
-      {chefs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value={NONE}>No one</option>
+      {chefs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value={MIX}>Mixed (split by parts)</option><option value={NONE}>No one</option>
     </select>
   );
 
@@ -146,7 +147,7 @@ export function SalesCredit() {
             ); })}
             <div className="sc-pr" style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 10 }}><span className="muted">No one</span><span /><span className="sc-v muted">{rs(now[NONE] ?? 0)}</span></div>
           </div>
-          <p className="small muted" style={{ margin: 0, padding: '8px 14px', borderTop: '1px solid var(--line)' }}>Net sales of the last 30 days. Credit goes to the person, and cover does not move it.</p>
+          <p className="small muted" style={{ margin: 0, padding: '8px 14px', borderTop: '1px solid var(--line)' }}>Net sales of the last 30 days. Credit goes to the person, and cover does not move it. Mixed dishes (such as combos) are split by their parts: gravies to the Indian chef, parotta and dosa to the South Indian chef, roti, naan and tandoori to the Tandoor chef. They are not in these totals.</p>
         </div>
       </div>
       <div className="pp-bar">
