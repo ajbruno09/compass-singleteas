@@ -53,7 +53,8 @@ Deno.serve(async (req) => {
     if (o.value == null || !isFinite(v) || o.clear !== true) return json({ kg: null, reason: 'unclear' });
     if (o.unit === 'g') v = v / 1000; else if (o.unit === 'lb') v = v * 0.45359237;
     v = Math.round(v * 100) / 100;
-    if (v <= 0 || v > 80) return json({ kg: null, reason: 'unclear' });
+    const cap = Number(body.max) > 0 ? Math.min(500, Number(body.max)) : 80;
+    if (v <= 0 || v > cap) return json({ kg: null, reason: 'unclear' });
     return json({ kg: v });
   } catch {
     return json({ kg: null, reason: 'error' });

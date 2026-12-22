@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { errText } from '../lib/format';
 import { useToast } from '../components/Toast';
-import { readScale, readStamp, shrinkPhoto } from '../lib/gasPhoto';
+import { readStamp, shrinkPhoto } from '../lib/gasPhoto';
+import { Back, Head, Note, ScaleReader, Sheet } from '../components/GasBits';
+import { CharcoalStore } from './Charcoal';
 
 interface Home {
   full: { code: string; stamped_g: number | null; scale_g: number | null; short_g: number | null; at: string }[];
@@ -11,73 +13,13 @@ interface Home {
   today: string[];
 }
 interface Rep { limits: { limit_one_pct?: number; limit_avg_pct?: number; supplier?: string }; rows: { code: string; stamped_g: number; scale_g: number; at: string }[] }
-type View = 'home' | 'recv' | 'empties' | 'issue' | 'back' | 'report' | 'done';
+type View = 'home' | 'recv' | 'empties' | 'issue' | 'back' | 'report' | 'done' | 'fuel' | 'charcoal';
 
 const BANK = 19;
 const HOT = 3;
 const clean = (s: string) => s.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 const kg = (g: number | null | undefined, d = 2) => (g == null ? '' : (g / 1000).toFixed(d));
 const placeName = (id: number) => (id === BANK ? 'the kitchen gas bank' : id === HOT ? 'Hot Brew' : 'the counter');
-
-// ---------- Sheet (popup from the bottom) ----------
-function Sheet({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
-  return <div className="mcsheetbg" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}><div className="mcsheet">{children}</div></div>;
-}
-
-// ---------- Reading the scale: photo, "is this right?", typing only after 3 unclear photos ----------
-function ScaleReader({ code, onRead, hint }: { code: string; onRead: (r: { kg: number; path: string; typed: boolean }) => void; hint?: string }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [fails, setFails] = useState(0);
-  const [msg, setMsg] = useState('');
-  const [ask, setAsk] = useState<{ kg: number; path: string } | null>(null);
-  const [lastPath, setLastPath] = useState('');
-  const [typed, setTyped] = useState('');
-  async function onFile(f: File | undefined) {
-    if (!f) return;
-    setBusy(true); setMsg('');
-    try {
-      const p = await readScale(code, await shrinkPhoto(f));
-      setLastPath(p.path);
-      if (p.kg == null) { setFails((n) => n + 1); setMsg('The photo is not clear enough to read. Hold the phone steady, get the whole display in the picture, and take it again.'); }
-      else setAsk({ kg: p.kg, path: p.path });
-    } catch (e) { toast(errText(e)); }
-    setBusy(false);
-  }
-  return (
-    <div style={{ display: 'grid', gap: 8 }}>
-      {hint && <p className="small muted" style={{ margin: 0 }}>{hint}</p>}
-      <label className="gs-btn gs-p" style={{ cursor: 'pointer', opacity: busy ? 0.5 : 1 }}>
-        {busy ? 'Reading the photo…' : fails ? 'Take the photo again' : 'Take photo of the scale'}
-        <input type="file" accept="image/*" capture="environment" hidden disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
-      </label>
-      {msg && <p className="small" style={{ margin: 0, color: 'var(--warn)' }}>{msg}</p>}
-      {fails >= 3 && lastPath && (
-        <div style={{ display: 'grid', gap: 6 }}>
-          <p className="small muted" style={{ margin: 0 }}>The photo could not be read {fails} times. You can type the weight you see on the scale. The Admin will see it was typed.</p>
-          <input className="gs-in" inputMode="decimal" placeholder="Weight on the scale (kg)" value={typed} onChange={(e) => setTyped(e.target.value)} />
-          <button className="gs-btn" disabled={!(parseFloat(typed) > 0)} onClick={() => onRead({ kg: parseFloat(typed), path: lastPath, typed: true })}>Use the typed weight</button>
-        </div>
-      )}
-      {ask && (
-        <Sheet onClose={() => setAsk(null)}>
-          <p className="label">Check the reading</p>
-          <p style={{ margin: 0 }}>Is this the number on the scale?</p>
-          <div style={{ font: '700 36px/40px var(--font)' }}>{ask.kg.toFixed(2)} kg</div>
-          <button className="gs-btn gs-p" onClick={() => { const a = ask; setAsk(null); onRead({ kg: a.kg, path: a.path, typed: false }); }}>Yes, that is right</button>
-          <button className="gs-btn" onClick={() => setAsk(null)}>No, take the photo again</button>
-        </Sheet>
-      )}
-    </div>
-  );
-}
-
-const Back = ({ go }: { go: (v: View) => void }) => <button className="gs-link" style={{ justifySelf: 'start' }} onClick={() => go('home')}>‹ Back</button>;
-const Head = ({ t, s }: { t: string; s?: string }) => <div><h2 style={{ margin: 0, fontSize: 18 }}>{t}</h2>{s && <p className="small muted" style={{ margin: 0 }}>{s}</p>}</div>;
-const Note = ({ tone, children }: { tone: 'i' | 'w' | 'b' | 'g'; children: React.ReactNode }) => {
-  const c = { i: ['var(--info-bg)', 'var(--info)'], w: ['var(--warn-bg)', 'var(--warn)'], b: ['var(--bad-bg)', 'var(--bad)'], g: ['var(--ok-bg)', 'var(--brand)'] }[tone];
-  return <div className="small" style={{ background: c[0], color: c[1], borderRadius: 10, padding: '8px 10px' }}>{children}</div>;
-};
 
 // ---------- Receive a full cylinder ----------
 function Receive({ home, go, done }: { home: Home; go: (v: View) => void; done: (l: string[]) => void }) {
@@ -358,7 +300,7 @@ function Report({ go }: { go: (v: View) => void }) {
 // ---------- Store gas home ----------
 export function GasStore() {
   const [home, setHome] = useState<Home | null>(null);
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>('fuel');
   const [log, setLog] = useState<string[]>([]);
   const load = useCallback(async () => { const { data } = await supabase.rpc('gas_store_home'); if (data) setHome(data as Home); }, []);
   useEffect(() => { void load(); }, [load]);
@@ -368,8 +310,17 @@ export function GasStore() {
   const spares = home.full.length;
   return (
     <div className="phone" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+      {view === 'fuel' && (
+        <>
+          <Head t="Fuel" s="What do you want to look at?" />
+          <button className="gs-btn gs-p" style={{ minHeight: 70, fontSize: 17 }} onClick={() => go('home')}>LPG gas</button>
+          <button className="gs-btn gs-p" style={{ minHeight: 70, fontSize: 17 }} onClick={() => go('charcoal')}>Charcoal</button>
+        </>
+      )}
+      {view === 'charcoal' && <CharcoalStore onBack={() => go('fuel')} />}
       {view === 'home' && (
         <>
+          <button className="gs-link" style={{ justifySelf: 'start' }} onClick={() => go('fuel')}>‹ Fuel</button>
           <Head t="Gas, store" />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, textAlign: 'center' }}>
             <div className="gs-card"><b style={{ fontSize: 26, color: spares ? 'var(--brand)' : 'var(--bad)' }}>{spares}</b><div className="small muted">Full in store</div></div>

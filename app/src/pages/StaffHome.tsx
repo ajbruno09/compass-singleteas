@@ -25,12 +25,13 @@ export function StaffHome() {
   const ids = myLocations.map((l) => l.id);
   const [loc, setLoc] = useState(getCounter(ids));
   const [gasDuty, setGasDuty] = useState(false);
+  const [coalDuty, setCoalDuty] = useState(false);
   const [posDuty, setPosDuty] = useState(false);
   const [openDuty, setOpenDuty] = useState(false);
   const [floatWait, setFloatWait] = useState(false);
   useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; const on = m.includes('opening_staff'); setOpenDuty(on); if (on) void supabase.rpc('petty_mine').then((r) => setFloatWait((r.data as { today?: { status?: string } | null } | null)?.today?.status === 'waiting')); }); }, [profile]);
   useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; setPosDuty(m.includes('pos_closing')); }); }, [profile]);
-  useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; setGasDuty(m.includes('gas_weigh')); }); }, [profile]);
+  useEffect(() => { if (!profile) return; void supabase.rpc('my_duties').then(({ data }) => { const m = (Array.isArray(data) ? data : []) as string[]; setGasDuty(m.includes('gas_weigh')); setCoalDuty(m.includes('charcoal_count')); }); }, [profile]);
   const [status, setStatus] = useState<Record<number, IndentRec>>({});
   const [date, setDate] = useState('');
   const [rem, setRem] = useState<Reminders>({});
@@ -144,6 +145,7 @@ export function StaffHome() {
         if (posDuty) rows.push({ k: 'pos', e: 'moon', label: 'POS Daily Closing', cls: 'due', go: () => nav('/closing-wizard'), chip: 'On the POS computer', sub: 'Cash and sales check for the day' });
         if (openDuty) rows.push({ k: 'pet', e: 'coin', label: 'Petty cash received', cls: floatWait ? 'late' : 'due', go: () => nav('/petty-received'), chip: floatWait ? 'Waiting for you' : 'Morning float', sub: 'Count the cash Devid issues and accept it' });
         if (gasDuty) rows.push({ k: 'gas', e: 'box', label: 'Weigh LPG', cls: 'due', go: () => nav('/gas-weigh'), chip: new Date().getHours() >= 3 && new Date().getHours() < 15 ? 'Morning' : 'Tonight', sub: 'Each cylinder, with a photo of the scale' });
+        if (coalDuty) rows.push({ k: 'coal', e: 'box', label: 'Count the charcoal', cls: 'due', go: () => nav('/charcoal-count'), chip: 'Tonight', sub: 'Bags left in the ground floor store' });
         if (!rows.length) return <div className="card"><span className="lbl"><Icon name="check" size={20} /> Nothing to do right now. All done.</span></div>;
         return (
           <div className="card stack" style={{ gap: 12 }}>
