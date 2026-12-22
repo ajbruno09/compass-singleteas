@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { money } from '../lib/format';
 import { Icon } from './Icon';
 import { MyRecord } from './MyRecord';
+import { SalesGauge } from './SalesGauge';
 
 interface Sales { has_data: boolean; as_of?: string; day_mine?: number; day_share?: number; month_mine?: number; month_share?: number }
 interface Part { name: string; amt: number }
@@ -33,16 +34,14 @@ export function MyCounter({ counters }: { counters: string }) {
   return (
     <>
       <div className="hsec">My Compass</div>
-      <div className="card" style={{ display: 'grid', gap: 6 }}>
-        <p className="label">Sales of {counters || 'your counters'}</p>
-        {s?.has_data ? (
-          <>
-            <p style={{ font: '500 26px/30px var(--font)' }} className="num">{money(s.day_mine ?? 0)}</p>
-            <p className="small muted">On {s.as_of ? when(s.as_of) : ''}. That is {s.day_share}% of the cafe's sales that day.</p>
-            <p className="small muted">This month so far: {money(s.month_mine ?? 0)} ({s.month_share}% of the cafe).</p>
-          </>
-        ) : <p className="small muted">Your daily sales will show here soon.</p>}
-      </div>
+      {s?.has_data ? (
+        <SalesGauge counters={counters} asOf={s.as_of} dayMine={s.day_mine ?? 0} dayShare={s.day_share ?? 0} monthMine={s.month_mine ?? 0} monthShare={s.month_share ?? 0} />
+      ) : (
+        <div className="card" style={{ display: 'grid', gap: 6 }}>
+          <p className="label">Sales of {counters || 'your counters'}</p>
+          <p className="small muted">Your daily sales will show here soon.</p>
+        </div>
+      )}
 
       <div className="card" style={{ display: 'grid', gap: 4 }}>
         <p className="label">Daily sales, last 14 days</p>
