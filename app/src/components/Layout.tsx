@@ -41,6 +41,7 @@ export const NAV: NavItem[] = [
   { to: '/photos', label: 'Item photos', icon: 'box', roles: ['owner', 'manager'], group: 'Items' },
   { to: '/upload', label: 'Bulk upload', icon: 'layers', roles: ['owner', 'manager', 'store'], group: 'Items' },
   { to: '/production', label: 'Production', icon: 'box', roles: ['owner', 'manager', 'store'], group: 'Kitchen' },
+  { to: '/lpg', label: 'LPG today', icon: 'box', roles: ['owner', 'manager', 'store'], group: 'Stock' },
   { to: '/gas', label: 'Gas cylinders', icon: 'box', roles: ['owner', 'manager', 'store'], group: 'Stock' },
   { to: '/recipes', label: 'Recipes', icon: 'scale', roles: ['owner', 'manager', 'store', 'accounts'], group: 'Kitchen' },
   { to: '/maint-requests', label: 'Maintenance requests', icon: 'wrench', roles: ['owner', 'manager', 'store', 'accounts'], group: 'Maintenance' },

@@ -693,3 +693,12 @@ tr.click { cursor: pointer; }
 .mcrow b { font-size: 16px; white-space: nowrap; }
 .mcsheetbg { position: fixed; inset: 0; background: rgba(23, 33, 28, .45); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
 .mcsheet { background: var(--surface); width: min(520px, 100%); border-radius: 20px 20px 0 0; padding: 16px 18px 24px; max-height: 86%; overflow: auto; display: grid; gap: 12px; align-content: start; }
+
+/* LPG page */
+.lpcyl { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 4px; background: var(--surface); }
+.lpgauge { height: 12px; background: var(--sunken, #EEF1EF); border-radius: 6px; overflow: hidden; }
+.lpgauge i { display: block; height: 100%; border-radius: 6px; background: var(--brand); }
+.lpgauge i.warn { background: var(--warn); } .lpgauge i.bad { background: var(--bad); }
+.lptable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lptable th, .lptable td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.lptable th { color: var(--ink-3, #6E7A75); font-weight: 600; font-size: 12px; }
