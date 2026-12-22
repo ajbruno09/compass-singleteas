@@ -5,7 +5,6 @@ import { useSession } from '../lib/session';
 import { money } from '../lib/format';
 import { AvatarButton } from '../components/AvatarButton';
 import { Icon } from '../components/Icon';
-import { PeriodSwitch, usePerf, type Period } from './TeamPerformance';
 
 interface Sales { has_data: boolean; as_of?: string; day_mine?: number; day_share?: number; month_mine?: number; month_share?: number }
 interface Pack { food: number; stay: number }
@@ -21,9 +20,6 @@ export function MyCompass() {
     void supabase.rpc('my_sales').then(({ data }) => setS((data as Sales) ?? { has_data: false }));
     void supabase.rpc('my_package').then(({ data }) => setP((data as Pack) ?? { food: 0, stay: 0 }));
   }, []);
-  const [per, setPer] = useState<Period>('mtd');
-  const perf = usePerf(per);
-  const me = perf && perf[0];
   const names = myLocations.map((l) => l.name).join(' and ');
   const dayText = s?.as_of ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(new Date(s.as_of + 'T00:00:00')) : '';
   return (
@@ -45,18 +41,6 @@ export function MyCompass() {
             </>
           ) : <p className="muted">Your daily sales will show here soon. Keep an eye on this page.</p>}
         </div>
-
-        {me && (
-          <div className="card" style={{ display: 'grid', gap: 8 }}>
-            <div className="row" style={{ justifyContent: 'space-between' }}><p className="label">My performance</p><PeriodSwitch p={per} set={setPer} /></div>
-            <div className="row" style={{ justifyContent: 'space-between' }}><span>Sales credited to me</span><b>{money(me.sales)}</b></div>
-            {me.food_pct != null && <div className="row" style={{ justifyContent: 'space-between' }}><span>Food cost</span><b>{me.food_pct}%</b></div>}
-            {me.timely_pct != null && <div className="row" style={{ justifyContent: 'space-between' }}><span>Indents on time</span><b>{me.timely_pct}%</b></div>}
-            {me.missed > 0 && <div className="row" style={{ justifyContent: 'space-between' }}><span>Indents missed</span><b>{me.missed}</b></div>}
-            {me.count_acc_pct != null && <div className="row" style={{ justifyContent: 'space-between' }}><span>Count accuracy</span><b>{me.count_acc_pct}%</b></div>}
-            <p className="small muted">Counted from the dishes credited to you and your counters.</p>
-          </div>
-        )}
 
         <div className="card" style={{ display: 'grid', gap: 6 }}>
           <p className="label">Targets and incentives</p>

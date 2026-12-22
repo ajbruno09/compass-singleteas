@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { money } from '../lib/format';
 import { Icon } from './Icon';
+import { MyRecord } from './MyRecord';
 
 interface Sales { has_data: boolean; as_of?: string; day_mine?: number; day_share?: number; month_mine?: number; month_share?: number }
 interface Part { name: string; amt: number }
@@ -74,11 +75,7 @@ export function MyCounter({ counters }: { counters: string }) {
         ) : <p className="small muted">Your daily sales graph will show here once sales are entered.</p>}
       </div>
 
-      <div className="mcsoon">
-        {[['target', 'Your pace this month', 'Coming soon'], ['coin', 'Your bonus', 'Coming soon'], ['trenddown', 'Food and fuel cost', 'Coming soon'], ['scale', 'Every ₹100 you sell', 'Coming soon']].map(([e, h, b]) => (
-          <div key={h} className="soonbox"><div style={{ color: 'var(--brand)', display: 'grid', placeItems: 'center', marginBottom: 2 }}><Icon name={e} size={22} stroke={1.6} /></div><b style={{ fontWeight: 500, fontSize: 13 }}>{h}</b><div className="small muted">{b}</div></div>
-        ))}
-      </div>
+      <MyRecord />
 
       <div className="soonbox"><div style={{ color: 'var(--brand)', display: 'grid', placeItems: 'center', marginBottom: 2 }}><Icon name="coin" size={22} stroke={1.6} /></div><b style={{ fontWeight: 500, fontSize: 13 }}>Your cost to the company</b><div className="small muted">Coming soon</div></div>
     </>
