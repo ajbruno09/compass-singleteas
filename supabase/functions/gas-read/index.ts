@@ -9,6 +9,10 @@ const PROMPT = `This is a photo of a digital weighing scale display in a kitchen
 {"value": number|null, "unit": "kg"|"g"|"lb"|null, "clear": boolean}
 value is the number exactly as shown on the display (keep the decimal point). unit is the unit shown on the display, if visible. clear is true only if every digit is sharp and you are sure of the reading. If the display is blurred, cut off, covered, glared, or you are unsure of any digit, set value to null and clear to false. Never guess a digit.`;
 
+const STAMP = `This is a close photo of the top ring (collar) of an Indian LPG gas cylinder with stamped or painted markings. Find (1) the cylinder code painted on it, a letter followed by digits such as A30 or B25, and (2) the GROSS weight (labelled GROSS WT, about 38 kg for a full 19 kg cylinder). Reply with ONLY one JSON object, no other text:
+{"code": string|null, "gross_kg": number|null, "clear": boolean}
+clear is true only if every character is sharp and you are sure. If it is faded, scratched, blurred or you are unsure of any character, set the uncertain field to null and clear to false. Never guess.`;
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
@@ -20,19 +24,29 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const b64 = typeof body.b64 === 'string' ? body.b64 : '';
     if (!b64 || b64.length > 3_000_000) return json({ error: 'No photo sent.' }, 400);
+    const kind = body.kind === 'stamp' ? 'stamp' : 'scale';
     const apiKey = Deno.env.get('ANTHROPIC_KEY');
     if (!apiKey) return json({ kg: null, reason: 'not_set_up' });
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: MODEL, max_tokens: 100, system: 'You read scale displays. Reply with one JSON object only.',
-        messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: PROMPT }] }] }),
+        messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: kind === 'stamp' ? STAMP : PROMPT }] }] }),
     });
     const j = await r.json();
     if (!r.ok) return json({ kg: null, reason: 'service_error' });
     const text: string = (j.content ?? []).map((c: { text?: string }) => c.text ?? '').join('');
     const a = text.indexOf('{'), k = text.lastIndexOf('}');
     if (a < 0 || k < a) return json({ kg: null, reason: 'unreadable' });
+    if (kind === 'stamp') {
+      try {
+        const so = JSON.parse(text.slice(a, k + 1)) as { code?: unknown; gross_kg?: unknown; clear?: unknown };
+        const code = typeof so.code === 'string' ? so.code.replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '';
+        const g = Number(so.gross_kg);
+        if (so.clear !== true || !code || !isFinite(g) || g < 19.5 || g > 45) return json({ code: null, gross_kg: null, reason: 'unclear' });
+        return json({ code, gross_kg: Math.round(g * 10) / 10 });
+      } catch { return json({ code: null, gross_kg: null, reason: 'unreadable' }); }
+    }
     let o: { value?: unknown; unit?: unknown; clear?: unknown };
     try { o = JSON.parse(text.slice(a, k + 1)); } catch { return json({ kg: null, reason: 'unreadable' }); }
     let v = Number(o.value);

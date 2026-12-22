@@ -702,3 +702,5 @@ tr.click { cursor: pointer; }
 .lptable { width: 100%; border-collapse: collapse; font-size: 13px; }
 .lptable th, .lptable td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
 .lptable th { color: var(--ink-3, #6E7A75); font-weight: 600; font-size: 12px; }
+button.gs-opt { width: 100%; background: var(--surface); font: inherit; color: inherit; text-align: left; min-height: 48px; }
+button.gs-opt.sel { background: var(--brand-soft); }

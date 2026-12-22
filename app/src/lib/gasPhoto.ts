@@ -25,3 +25,15 @@ export async function readScale(code: string, photo: Blob): Promise<{ path: stri
   const kg = data && typeof (data as { kg?: unknown }).kg === 'number' ? (data as { kg: number }).kg : null;
   return { path, kg };
 }
+
+// Stores a photo of the stamp on a cylinder and asks the reading service for the code and gross weight. Both are null when the stamp is not clear.
+export async function readStamp(photo: Blob): Promise<{ path: string; code: string | null; gross: number | null }> {
+  const path = `stamp/${Date.now()}.jpg`;
+  const up = await supabase.storage.from('cylinder-photos').upload(path, photo, { upsert: false, contentType: 'image/jpeg' });
+  if (up.error) throw up.error;
+  const { data: sess } = await supabase.auth.getSession();
+  const { data } = await supabase.functions.invoke('gas-read', { body: { b64: await b64(photo), kind: 'stamp' }, headers: sess.session ? { Authorization: `Bearer ${sess.session.access_token}` } : undefined });
+  const d = (data ?? {}) as { code?: unknown; gross_kg?: unknown };
+  const ok = typeof d.code === 'string' && d.code && typeof d.gross_kg === 'number';
+  return { path, code: ok ? (d.code as string) : null, gross: ok ? (d.gross_kg as number) : null };
+}
