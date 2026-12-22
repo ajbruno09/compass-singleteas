@@ -6,7 +6,7 @@ import { errText } from '../lib/format';
 export interface Perf {
   id: string; name: string; sub: string; sales: number; located: number; food: number; food_pct: number | null;
   on_time: number; late: number; missed: number; timely_pct: number | null;
-  counts: number; counts_late: number; count_lines: number; count_acc_pct: number | null;
+  counts: number; counts_late: number; count_lines: number; count_acc_pct: number | null; wastage?: number; wastage_n?: number; wastage_pct?: number | null;
 }
 const rs = (n: number) => 'Rs ' + Math.round(n).toLocaleString('en-IN');
 const ymd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
@@ -51,9 +51,9 @@ export function TeamPerformance() {
         <PeriodSwitch p={p} set={setP} />
       </div>
       <div className="tablewrap"><table>
-        <thead><tr><th>Person</th><th className="r">Sales credited</th><th className="r">Share</th><th className="r">Food cost %</th><th className="r">Indents on time</th><th className="r">Late</th><th className="r">Missed</th><th className="r">Counts done</th><th className="r">Count accuracy</th></tr></thead>
+        <thead><tr><th>Person</th><th className="r">Sales credited</th><th className="r">Share</th><th className="r">Food cost %</th><th className="r">Indents on time</th><th className="r">Late</th><th className="r">Missed</th><th className="r">Counts done</th><th className="r">Count accuracy</th><th className="r">Wastage</th></tr></thead>
         <tbody>
-          {rows === null && <tr><td colSpan={9} className="muted">Loading…</td></tr>}
+          {rows === null && <tr><td colSpan={10} className="muted">Loading…</td></tr>}
           {(rows ?? []).map((x) => (
             <tr key={x.id}>
               <td><b>{x.name}</b><br /><span className="muted small">{x.sub}</span></td>
@@ -65,12 +65,13 @@ export function TeamPerformance() {
               <td className="r num" style={{ color: x.missed ? 'var(--bad, #B42335)' : undefined, fontWeight: x.missed ? 600 : undefined }}>{x.missed || ''}</td>
               <td className="r num">{x.counts}{x.counts_late ? <span className="muted small"> ({x.counts_late} late)</span> : null}</td>
               <td className="r num" style={{ color: toneGood(x.count_acc_pct), fontWeight: toneGood(x.count_acc_pct) ? 600 : undefined }}>{x.count_acc_pct == null ? '' : x.count_acc_pct + '%'}</td>
+              <td className="r num">{x.wastage ? <>{rs(x.wastage)}<br /><span className="muted small">{x.wastage_pct == null ? '' : x.wastage_pct + '% of sales'}</span></> : ''}</td>
             </tr>
           ))}
-          {rows && !rows.length && <tr><td colSpan={9} className="muted">Nobody has sales credit yet. Set it on the Sales credit page.</td></tr>}
+          {rows && !rows.length && <tr><td colSpan={10} className="muted">Nobody has sales credit yet. Set it on the Sales credit page.</td></tr>}
         </tbody>
       </table></div>
-      <p className="muted small">Sales are the dishes credited to each person (combos are split by parts). Food cost % is food issued to their counters against those sales, an estimate, and food with no price counts as zero. Indents and counts are for the counters each person works at, so shared counters show for everyone on them. Count accuracy is the share of counted items within 5% of what the system expected. Wastage is not recorded in Compass yet, so it is not shown.</p>
+      <p className="muted small">Sales are the dishes credited to each person (combos are split by parts). Food cost % is food issued to their counters against those sales, an estimate, and food with no price counts as zero. Indents and counts are for the counters each person works at, so shared counters show for everyone on them. Count accuracy is the share of counted items within 5% of what the system expected. Wastage is what the person logged on their phone, at the item's last cost.</p>
     </>
   );
 }

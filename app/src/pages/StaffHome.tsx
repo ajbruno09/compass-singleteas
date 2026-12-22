@@ -157,6 +157,12 @@ export function StaffHome() {
         );
       })()}
 
+      {myLocations.length > 0 && (
+        <button className="countercard" onClick={() => nav('/wastage-log')} style={{ minHeight: 64 }}>
+          <Icon name="trash" size={26} stroke={1.6} /><span style={{ flex: 1, textAlign: 'left' }}><span className="name" style={{ display: 'block', fontSize: 16 }}>Log wastage</span><span className="small muted">Dropped, burnt or spoiled? Tell us in 20 seconds.</span></span>
+        </button>
+      )}
+
       <div className="hsec">My week</div>
       <WeekCard week={week} place={myLocations.length === 1 ? (cur?.name ?? '') : ''} />
 
