@@ -48,8 +48,8 @@ export function LockedStep({ why, back }: { why: 'wastage' | 'closing'; back?: (
     <div className="stack">
       <div className="card" style={{ textAlign: 'center', display: 'grid', gap: 10, padding: '26px 18px' }}>
         <div style={{ color: 'var(--warn)', display: 'grid', placeItems: 'center' }}><Icon name="clock" size={38} /></div>
-        <b style={{ fontSize: 18 }}>{why === 'wastage' ? 'Please finish wastage first' : 'Please finish closing stock first'}</b>
-        <p className="small muted">{why === 'wastage' ? 'Log what was wasted today, or tap "No wastage today". Then closing stock opens.' : 'The indent is worked out from what is left in your store. Do closing stock, then come back.'}</p>
+        <b style={{ fontSize: 18 }}>{why === 'wastage' ? 'Please confirm wastage is complete first' : 'Please finish closing stock first'}</b>
+        <p className="small muted">{why === 'wastage' ? 'Tap that all of today\'s wastage is done. Then closing stock opens.' : 'The indent is worked out from what is left in your store. Do closing stock, then come back.'}</p>
       </div>
       <button className="btn primary" onClick={() => nav(why === 'wastage' ? '/wastage-day' : '/closing')}>{why === 'wastage' ? 'Go to wastage' : 'Go to closing stock'}</button>
       <button className="btn secondary" onClick={() => (back ? back() : nav('/'))}>Back</button>
@@ -81,7 +81,7 @@ export function EveningCard({ loc, name }: { loc: number; name?: string }) {
   const wl = lockReason(s, 'closing'), il = lockReason(s, 'indent');
   const act = (r: 'wastage' | 'closing' | null) => (r === null ? 'now' : 'locked') as 'now' | 'locked';
   const fin = (s.wastage_done && (s.closing_done || !s.closing_required) && s.indent_done);
-  const wsub = s.wastage_entries > 0 ? `${s.wastage_entries} logged today` : s.wastage_none ? 'You said no wastage today' : 'Log it, or say none';
+  const wsub = s.wastage_done ? (s.wastage_entries > 0 ? `${s.wastage_entries} logged, confirmed complete` : 'You said no wastage today') : s.wastage_entries > 0 ? `${s.wastage_entries} logged. Confirm when all is done` : 'Log it through the day, then confirm';
   return (
     <div className="card stack" style={{ gap: 12 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -93,9 +93,9 @@ export function EveningCard({ loc, name }: { loc: number; name?: string }) {
       {fin && <p className="small" style={{ margin: 0, color: 'var(--brand)' }}>All three are done. Thank you.</p>}
       <Step n={1} label="Wastage" state={s.wastage_done ? 'done' : late ? 'late' : 'now'} sub={wsub} go={() => nav(`/wastage-day?loc=${loc}`)} />
       <Step n={2} label="Closing stock" state={(s.closing_done || !s.closing_required) ? 'done' : wl ? 'locked' : late ? 'late' : 'now'}
-        sub={s.closing_required ? (wl ? 'Finish wastage first' : undefined) : 'Nothing to count'} go={() => (wl ? nav(`/wastage-day?loc=${loc}`) : nav('/closing'))} />
+        sub={s.closing_required ? (wl ? 'Confirm wastage first' : undefined) : 'Nothing to count'} go={() => (wl ? nav(`/wastage-day?loc=${loc}`) : nav('/closing'))} />
       <Step n={3} label="Indent" state={s.indent_done ? 'done' : il ? 'locked' : late ? 'late' : act(il)}
-        sub={il === 'wastage' ? 'Finish wastage first' : il === 'closing' ? 'Finish closing stock first' : undefined}
+        sub={il === 'wastage' ? 'Confirm wastage first' : il === 'closing' ? 'Finish closing stock first' : undefined}
         go={() => (il === 'wastage' ? nav(`/wastage-day?loc=${loc}`) : il === 'closing' ? nav('/closing') : nav(`/indent?loc=${loc}`))} />
     </div>
   );
@@ -120,17 +120,16 @@ export function WastageDay() {
   return (
     <div className="stack">
       <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><button className="btn quiet" onClick={() => nav('/')} aria-label="Back">←</button><h1 style={{ margin: 0 }}>Wastage today</h1></div>
-      {s?.wastage_done && <p className="banner" style={{ background: '#E8F3EE' }}>{s.wastage_entries > 0 ? `${s.wastage_entries} logged today. Closing stock is now open.` : 'You said there was no wastage today. Closing stock is now open.'}</p>}
-      <p className="muted small">Wastage has to be done every day, before closing stock. It cannot be done for another day.</p>
+      {s?.wastage_done && <p className="banner" style={{ background: '#E8F3EE' }}>{s.wastage_entries > 0 ? `You told us wastage is complete for today (${s.wastage_entries} logged). Closing stock is open.` : 'You said there was no wastage today. Closing stock is open.'}</p>}
+      <p className="muted small">Log wastage any time in the day, as it happens. Before closing stock, confirm that all of today's wastage is done.</p>
       <button className="btn primary" onClick={() => nav('/wastage-log')}>Log wastage</button>
-      {s && s.wastage_entries === 0 && !s.wastage_none && (
+      {s && !s.wastage_done && (
         <>
-          <button className="btn secondary" disabled={busy} onClick={() => void none()}>No wastage today</button>
-          <p className="small muted">Admin can see that you said so.</p>
+          <button className="btn secondary" disabled={busy} onClick={() => void none()}>{s.wastage_entries > 0 ? 'That is all the wastage for today' : 'No wastage today'}</button>
+          <p className="small muted">{s.wastage_entries > 0 ? `${s.wastage_entries} logged so far. Tap this only when nothing more will be wasted today.` : 'Admin can see that you said so.'}</p>
         </>
       )}
       {s?.wastage_done && <button className="btn primary" onClick={() => nav('/closing')}>Go to closing stock</button>}
-      {s && s.wastage_entries > 0 && <button className="btn secondary" onClick={() => nav('/')}>That is all, I am done</button>}
     </div>
   );
 }
@@ -154,7 +153,7 @@ export function EveningAdmin() {
     if (error) { toast(errText(error)); return; }
     toast('Opened'); setAsk(null); setWhy(''); void load();
   };
-  const w = (r: Row) => r.wastage_entries > 0 ? `${r.wastage_entries} logged` : r.wastage_none ? 'None' : 'Not yet';
+  const w = (r: Row) => r.wastage_done ? (r.wastage_entries > 0 ? `${r.wastage_entries} logged, confirmed` : 'None today') : r.wastage_entries > 0 ? `${r.wastage_entries} logged, not confirmed` : 'Not yet';
   return (
     <div className="stack">
       <h1>Tonight's steps by counter</h1>
