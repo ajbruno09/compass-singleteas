@@ -8,7 +8,8 @@ export function istMinutes(d: Date = new Date()): number {
 }
 export const toMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + (m || 0); };
 export const clock12 = (hhmm: string) => {
-  const [h, m] = hhmm.split(':').map(Number);
+  const [h0, m] = hhmm.split(':').map(Number);
+  const h = h0 % 24;
   const ap = h >= 12 ? 'pm' : 'am';
   return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${ap}`;
 };
@@ -21,8 +22,10 @@ export interface Reminders { indent_open?: string; indent_due?: string; indent_g
 export type WindowState = 'early' | 'open' | 'late';
 export function windowState(r: Reminders, now: Date = new Date()): WindowState {
   const open = toMinutes(r.indent_open ?? '21:00');
-  const due = toMinutes(r.indent_due ?? '23:00');
-  const t = istMinutes(now);
+  let due = toMinutes(r.indent_due ?? '23:00');
+  if (due <= open) due += 1440; // closes after midnight
+  let t = istMinutes(now);
+  if (t < 180) t += 1440; // the business day ends at 3 am, so after midnight still counts as the same evening
   if (t < open) return 'early';
   if (t <= due) return 'open';
   return 'late';
@@ -31,7 +34,9 @@ export function windowState(r: Reminders, now: Date = new Date()): WindowState {
 // The indent for a date is due at 17:00 the day before, has an hour of grace, then is sealed. Same rule as the server.
 export function dueTime(forDate: string, r: Reminders): number {
   const [h, m] = (r.indent_due ?? '23:00').split(':').map(Number);
-  return Date.parse(`${forDate}T00:00:00+05:30`) - 86400000 + (h * 60 + (m || 0)) * 60000;
+  let mins = h * 60 + (m || 0);
+  if (mins <= toMinutes(r.indent_open ?? '21:00')) mins += 1440; // closes after midnight
+  return Date.parse(`${forDate}T00:00:00+05:30`) - 86400000 + mins * 60000;
 }
 export const sealTime = (forDate: string, r: Reminders): number => dueTime(forDate, r) + (r.indent_grace ?? 0) * 60000;
 export function isSealed(i: { for_date: string; status: string; reopen_until?: string | null }, r: Reminders, now: number = Date.now()): boolean {
