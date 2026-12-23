@@ -1,3 +1,4 @@
+import { EveningCard } from './Evening';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -124,6 +125,8 @@ export function StaffHome() {
 
       <div className="hsec">Message board</div>
       <NoticeStack />
+
+      {myLocations.filter((l) => l.kind === 'department' && !l.personal).map((l) => <EveningCard key={l.id} loc={l.id} name={myLocations.length > 1 ? l.name : undefined} />)}
 
       <div className="hsec">To do</div>
       {myLocations.length === 0 && <p className="banner warn">No counter has been given to you yet. Please tell Admin, so they can set it up.</p>}

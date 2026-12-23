@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
+import { useEvening, lockReason, LockedStep } from './Evening';
 import { errText, qty as fmtQty, packFactor, round3 } from '../lib/format';
 import { clock12, dayLabel, isSealed, sealTime, timeOf, windowState, type Reminders } from '../lib/ist';
 import { REASONS, type DeptItem, type Group, type IndentReason, type IndentRec, type Usual } from '../lib/types';
@@ -40,6 +41,8 @@ export function IndentPage() {
   const isParty = !!party?.open && locId === party.loc.id;
   const gate = useReceiveGate(locId ? [locId] : []);
   const blocked = !!(locId && gate.gates[locId]?.blocked);
+  const ev = useEvening(home === '/' && !isParty ? locId : null);
+  const evLock = lockReason(ev.s, 'indent');
 
   const [items, setItems] = useState<DeptItem[]>([]);
   const facRef = useRef<Record<number, number>>({});
@@ -200,6 +203,8 @@ export function IndentPage() {
   }).filter((x) => x.count > 0), [groups, items, lines]);
 
   if (locId == null) return <div className="phone"><p className="empty card">{t('No counter is set up for you yet.')}</p></div>;
+
+  if (evLock && !(indent && indent.status !== 'draft')) return <div className="phone"><LockedStep why={evLock} back={() => nav(home)} /></div>;
 
   if (blocked) {
     return (

@@ -6,6 +6,7 @@ import { useLang } from '../lib/i18n';
 import { errText } from '../lib/format';
 import { AvatarButton } from '../components/AvatarButton';
 import { Icon } from '../components/Icon';
+import { useEvening, lockReason, LockedStep } from './Evening';
 import { useToast } from '../components/Toast';
 
 interface It { id: number; name: string; local_names: Record<string, string> | null; unit: string; group_id: number | null; quick_amounts: number[] | null; count_frequency: string; base_unit?: string | null; pieceG?: number; portionKg?: number }
@@ -37,6 +38,8 @@ export function CountPage() {
   const place = locations.find((l) => l.id === loc)?.name ?? '';
   const office = profile?.role === 'owner' || profile?.role === 'store' || profile?.role === 'manager';
 
+  const ev = useEvening(office || loc === 1 || freq === 'monthly' ? null : loc);
+  const evLock = lockReason(ev.s, 'closing');
   useEffect(() => { supabase.from('item_groups').select('id, name, icon').eq('active', true).order('sort').then(({ data }) => setGroups((data as typeof groups) ?? [])); }, []);
   useEffect(() => {
     if (!loc) return;
@@ -106,6 +109,7 @@ export function CountPage() {
   }
 
   if (!loc) return <div className="phone"><p>Choose a counter first.</p></div>;
+  if (evLock && !sentAlready) return <div className="phone"><LockedStep why={evLock} back={() => nav('/closing')} /></div>;
   return (
     <div className="phone">
       <div className="phone-head"><button className="btn quiet" onClick={() => nav(office ? '/counts' : '/closing')}><Icon name="back" /> {t('Back')}</button><b>{freq === 'weekly' ? 'Weekly closing, all items' : freq === 'monthly' ? 'Monthly closing' : t('Closing stock')} · {place}</b><AvatarButton /></div>
