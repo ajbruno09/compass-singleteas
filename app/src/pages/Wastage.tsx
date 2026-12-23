@@ -3,8 +3,10 @@ import { supabase } from '../lib/supabase';
 import { money } from '../lib/format';
 import { PeriodSwitch, periodRange, type Period } from './TeamPerformance';
 
-interface E { id: string; at: string; who: string; counter: string; item: string; unit: string; qty: number; reason: string; value: number; photo: string | null }
+interface E { id: string; at: string; who: string; counter: string; item: string; unit: string; qty: number; reason: string; value: number; photo: string | null; capture: 'scale' | 'typed' | null }
 const when = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
+
+const amt = (x: E) => { const q = Number(x.qty); if (x.unit === 'kg') return q < 1 ? `${Math.round(q * 1000)} g` : `${q} kg`; if (x.unit === 'L') return q < 1 ? `${Math.round(q * 1000)} ml` : `${q} L`; return `${q} ${x.unit}`; };
 
 // Every wastage entry with its photo. Nothing here can be changed or removed.
 export function Wastage() {
@@ -28,13 +30,14 @@ export function Wastage() {
         <div><p className="label">Performance</p><h1>Wastage</h1><p className="muted small" style={{ marginTop: 2 }}>{periodRange(p).label}. {rows ? `${rows.length} entries, ${money(total)}.` : ''}</p></div>
         <PeriodSwitch p={p} set={setP} />
       </div>
+      {rows && rows.some((x) => x.capture) && <p className="muted small" style={{ margin: 0 }}>{rows.filter((x) => x.capture === 'scale').length} of {rows.filter((x) => x.capture).length} entries were weighed on the scale photo. The rest were typed.</p>}
       {byReason.length > 0 && <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{byReason.map(([r, v]) => <span key={r} className="chip off">{r} {money(v)}</span>)}</div>}
       <div className="tablewrap"><table>
         <thead><tr><th>When</th><th>Who</th><th>Item</th><th className="r">Amount</th><th>What happened</th><th className="r">Worth</th><th>Photo</th></tr></thead>
         <tbody>
           {rows === null && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
           {(rows ?? []).map((x) => (
-            <tr key={x.id}><td>{when(x.at)}</td><td><b>{x.who}</b><br /><span className="muted small">{x.counter}</span></td><td>{x.item}</td><td className="r num">{x.qty} {x.unit}</td><td>{x.reason}</td><td className="r num">{money(Number(x.value))}</td>
+            <tr key={x.id}><td>{when(x.at)}</td><td><b>{x.who}</b><br /><span className="muted small">{x.counter}</span></td><td>{x.item}</td><td className="r num">{amt(x)}{x.capture && <><br /><span className={'chip ' + (x.capture === 'scale' ? 'done' : 'off')}>{x.capture === 'scale' ? 'Scale photo' : 'Typed'}</span></>}</td><td>{x.reason}</td><td className="r num">{money(Number(x.value))}</td>
               <td>{x.photo ? <button className="btn quiet" onClick={() => void show(x.photo!)}>View</button> : ''}</td></tr>
           ))}
           {rows && !rows.length && <tr><td colSpan={7} className="muted">Nothing logged yet.</td></tr>}

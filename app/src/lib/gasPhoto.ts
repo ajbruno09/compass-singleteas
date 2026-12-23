@@ -16,9 +16,9 @@ export async function shrinkPhoto(file: File, max = 1280): Promise<Blob> {
 const b64 = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = () => rej(new Error('Could not read the photo.')); r.readAsDataURL(b); });
 
 // Stores the photo and asks the reading service for the number on the display. kg is null when it could not be read clearly.
-export async function readScale(code: string, photo: Blob, max?: number): Promise<{ path: string; kg: number | null }> {
+export async function readScale(code: string, photo: Blob, max?: number, bucket = 'cylinder-photos'): Promise<{ path: string; kg: number | null }> {
   const path = `${code}/${Date.now()}.jpg`;
-  const up = await supabase.storage.from('cylinder-photos').upload(path, photo, { upsert: false, contentType: 'image/jpeg' });
+  const up = await supabase.storage.from(bucket).upload(path, photo, { upsert: false, contentType: 'image/jpeg' });
   if (up.error) throw up.error;
   const { data: sess } = await supabase.auth.getSession();
   const { data } = await supabase.functions.invoke('gas-read', { body: { b64: await b64(photo), max }, headers: sess.session ? { Authorization: `Bearer ${sess.session.access_token}` } : undefined });

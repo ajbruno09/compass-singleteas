@@ -11,7 +11,7 @@ export function Sheet({ children, onClose }: { children: React.ReactNode; onClos
 }
 
 // ---------- Reading the scale: photo, "is this right?", typing only after 3 unclear photos ----------
-export function ScaleReader({ code, onRead, hint, max }: { code: string; onRead: (r: { kg: number; path: string; typed: boolean }) => void; hint?: string; max?: number }) {
+export function ScaleReader({ code, onRead, hint, max, bucket, noType }: { code: string; onRead: (r: { kg: number; path: string; typed: boolean }) => void; hint?: string; max?: number; bucket?: string; noType?: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [fails, setFails] = useState(0);
@@ -23,7 +23,7 @@ export function ScaleReader({ code, onRead, hint, max }: { code: string; onRead:
     if (!f) return;
     setBusy(true); setMsg('');
     try {
-      const p = await readScale(code, await shrinkPhoto(f), max);
+      const p = await readScale(code, await shrinkPhoto(f), max, bucket);
       setLastPath(p.path);
       if (p.kg == null) { setFails((n) => n + 1); setMsg('The photo is not clear enough to read. Hold the phone steady, get the whole display in the picture, and take it again.'); }
       else setAsk({ kg: p.kg, path: p.path });
@@ -38,7 +38,7 @@ export function ScaleReader({ code, onRead, hint, max }: { code: string; onRead:
         <input type="file" accept="image/*" capture="environment" hidden disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
       {msg && <p className="small" style={{ margin: 0, color: 'var(--warn)' }}>{msg}</p>}
-      {fails >= 3 && lastPath && (
+      {!noType && fails >= 3 && lastPath && (
         <div style={{ display: 'grid', gap: 6 }}>
           <p className="small muted" style={{ margin: 0 }}>The photo could not be read {fails} times. You can type the weight you see on the scale. The Admin will see it was typed.</p>
           <input className="gs-in" inputMode="decimal" placeholder="Weight on the scale (kg)" value={typed} onChange={(e) => setTyped(e.target.value)} />
