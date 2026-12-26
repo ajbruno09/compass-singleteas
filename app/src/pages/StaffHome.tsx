@@ -1,4 +1,5 @@
 import { EveningCard } from './Evening';
+import type { SnackHome } from './Snacks';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -27,6 +28,8 @@ export function StaffHome() {
   const [loc, setLoc] = useState(getCounter(ids));
   const [gasDuty, setGasDuty] = useState(false);
   const [coalDuty, setCoalDuty] = useState(false);
+  const [snack, setSnack] = useState<SnackHome[]>([]);
+  useEffect(() => { if (!profile) return; void supabase.rpc('snack_home').then(({ data }) => setSnack(Array.isArray(data) ? (data as SnackHome[]) : [])); }, [profile]);
   const [posDuty, setPosDuty] = useState(false);
   const [openDuty, setOpenDuty] = useState(false);
   const [floatWait, setFloatWait] = useState(false);
@@ -149,6 +152,13 @@ export function StaffHome() {
         if (openDuty) rows.push({ k: 'pet', e: 'coin', label: 'Petty cash received', cls: floatWait ? 'late' : 'due', go: () => nav('/petty-received'), chip: floatWait ? 'Waiting for you' : 'Morning float', sub: 'Count the cash Devid issues and accept it' });
         if (gasDuty) rows.push({ k: 'gas', e: 'box', label: 'Weigh LPG', cls: 'due', go: () => nav('/gas-weigh'), chip: new Date().getHours() >= 3 && new Date().getHours() < 15 ? 'Morning' : 'Tonight', sub: 'Each cylinder, with a photo of the scale' });
         if (coalDuty) rows.push({ k: 'coal', e: 'box', label: 'Count the charcoal', cls: 'due', go: () => nav('/charcoal-count'), chip: 'Tonight', sub: 'Bags left in the ground floor store' });
+        if (snack.length) {
+          const gaps = snack[0].open_gaps;
+          const sub = snack.length > 1 ? snack.map((x) => x.name).join(', ') : undefined;
+          if (gaps > 0) rows.unshift({ k: 'sg', e: 'box', label: "Yesterday's snacks did not match", cls: 'late', go: () => nav(`/snacks-gaps?loc=${snack[0].loc}`), chip: `${gaps} to answer`, sub: 'Tell us what happened to them' });
+          rows.push({ k: 'sr', e: 'box', label: 'Snacks received from kitchen', cls: 'due', go: () => nav(`/snacks-received?loc=${snack[0].loc}`), chip: snack[0].received ? `${snack[0].received} entries today` : 'Add when they come', sub });
+          if (snack.some((x) => !x.closed)) rows.push({ k: 'sc', e: 'box', label: 'Snacks closing count', cls: 'due', go: () => nav(`/snacks-closing?loc=${(snack.find((x) => !x.closed) ?? snack[0]).loc}`), chip: 'Tonight', sub: 'What is left on the counter' });
+        }
         if (!rows.length) return <div className="card"><span className="lbl"><Icon name="check" size={20} /> Nothing to do right now. All done.</span></div>;
         return (
           <div className="card stack" style={{ gap: 12 }}>
