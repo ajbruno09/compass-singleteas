@@ -166,7 +166,10 @@
 .te .mtd #sr .srl>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
 .te .mtd #sr .srb{margin-top:auto;padding-top:10px}
 @media(max-width:800px){.te .mtd .rcol{grid-template-rows:auto}}
-.te table.cs td:first-child{white-space:nowrap}
+.te table.cs td:first-child{white-space:normal;word-break:normal;line-height:1.2}
+.te table.cs td,.te table.cs th{padding-left:3px;padding-right:3px}
+.te table.cs .fcs{font-size:11px;font-weight:500;line-height:1.2}
+.te table.cs{table-layout:auto;max-width:100%}
 
 /* Purchases and Home spend sit side by side, compact. One column on a phone or when only one shows. */
 .te .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;margin:12px 0;align-items:stretch}
