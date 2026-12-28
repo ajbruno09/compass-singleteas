@@ -172,6 +172,13 @@ export function StaffHome() {
         );
       })()}
 
+      {snack.length > 0 && (
+        <button className="countercard" onClick={() => nav(`/snacks-home?loc=${snack[0].loc}`)} style={{ minHeight: 64, borderColor: '#1B6B4F', background: '#E8F3EE' }}>
+          <Icon name="box" size={26} stroke={1.6} /><span style={{ flex: 1, textAlign: 'left' }}><span className="name" style={{ display: 'block', fontSize: 16 }}>Snacks</span><span className="small muted">{snack[0].open_gaps > 0 ? "Yesterday's snacks need an answer" : 'Received, closing count and mismatches'}</span></span>
+          {snack[0].open_gaps > 0 && <span className="chip late">{snack[0].open_gaps} to answer</span>}
+        </button>
+      )}
+
       {myLocations.length > 0 && (
         <button className="countercard" onClick={() => nav('/wastage-log')} style={{ minHeight: 64 }}>
           <Icon name="trash" size={26} stroke={1.6} /><span style={{ flex: 1, textAlign: 'left' }}><span className="name" style={{ display: 'block', fontSize: 16 }}>Log wastage</span><span className="small muted">Dropped, burnt or spoiled? Tell us in 20 seconds.</span></span>

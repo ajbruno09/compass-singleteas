@@ -13,7 +13,7 @@ import { Bills } from './pages/Bills';
 import { People } from './pages/People';
 import { SalesCredit } from './pages/SalesCredit';
 import { TeamPerformance } from './pages/TeamPerformance';
-import { SnacksReceive, SnacksClose, SnacksGaps, SnacksAdmin } from './pages/Snacks';
+import { SnacksMenu, SnacksReceive, SnacksClose, SnacksGaps, SnacksAdmin } from './pages/Snacks';
 import { WastageDay, EveningAdmin } from './pages/Evening';
 import { Wastage } from './pages/Wastage';
 import { WastageLog } from './pages/WastageLog';
@@ -185,6 +185,7 @@ function Gate() {
         <Route path="/lpg" element={<Lpg />} />
         <Route path="/maintenance" element={<MaintStaff />} />
         <Route path="/mine" element={<MyCompass />} />
+        <Route path="/snacks-home" element={<SnacksMenu />} />
         <Route path="/snacks-received" element={<SnacksReceive />} />
         <Route path="/snacks-closing" element={<SnacksClose />} />
         <Route path="/snacks-gaps" element={<SnacksGaps />} />

@@ -30,8 +30,21 @@ function Stepper({ v, set, by }: { v: number; set: (n: number) => void; by: numb
   );
 }
 
-function Grouped({ items, row }: { items: SItem[]; row: (i: SItem) => JSX.Element }) {
-  const groups = useMemo(() => { const m = new Map<string, SItem[]>(); items.forEach((i) => { m.set(i.grp, [...(m.get(i.grp) ?? []), i]); }); return [...m.entries()]; }, [items]);
+function SearchBox({ q, set }: { q: string; set: (s: string) => void }) {
+  return (
+    <div style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--bg)', padding: '6px 0' }}>
+      <div style={{ position: 'relative' }}>
+        <input type="search" placeholder="Search a snack" value={q} onChange={(e) => set(e.target.value)} style={{ width: '100%', height: 46, padding: '0 40px 0 14px', fontSize: 16, borderRadius: 12 }} />
+        {q && <button onClick={() => set('')} aria-label="Clear" style={{ position: 'absolute', right: 6, top: 7, width: 32, height: 32, border: 0, background: 'none', fontSize: 20, color: 'var(--ink-3)', cursor: 'pointer' }}>×</button>}
+      </div>
+    </div>
+  );
+}
+
+function Grouped({ items, row, search = '' }: { items: SItem[]; row: (i: SItem) => JSX.Element; search?: string }) {
+  const f = search.trim().toLowerCase();
+  const groups = useMemo(() => { const m = new Map<string, SItem[]>(); items.filter((i) => !f || i.name.toLowerCase().includes(f)).forEach((i) => { m.set(i.grp, [...(m.get(i.grp) ?? []), i]); }); return [...m.entries()]; }, [items, f]);
+  if (!groups.length) return <p className="small muted" style={{ margin: '10px 0' }}>No snack found. Try another word.</p>;
   return <>{groups.map(([g, xs]) => (
     <div key={g}><div className="hsec" style={{ margin: '12px 0 2px' }}>{g}</div>
       {xs.map((i) => <div key={i.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', padding: '8px 0', borderBottom: '1px solid var(--line, #eee)' }}><b style={{ fontWeight: 500 }}>{i.name}</b>{row(i)}</div>)}
@@ -42,11 +55,43 @@ function Head({ title, back }: { title: string; back: () => void }) {
   return <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><button className="btn quiet" onClick={back} aria-label="Back">←</button><h1 style={{ margin: 0 }}>{title}</h1></div>;
 }
 
+// The Snacks button on the home screen opens this page.
+export function SnacksMenu() {
+  const nav = useNavigate(); const { myLocations } = useSession();
+  const [sp] = useSearchParams();
+  const [home, setHome] = useState<SnackHome[] | null>(null);
+  useEffect(() => { void supabase.rpc('snack_home').then(({ data }) => setHome(Array.isArray(data) ? (data as SnackHome[]) : [])); }, []);
+  const ids = myLocations.map((l) => l.id);
+  const loc = Number(sp.get('loc')) || getCounter(ids) || null;
+  if (!home) return <div className="phone"><p className="muted">Loading…</p></div>;
+  const me = home.find((x) => x.loc === loc) ?? home[0];
+  if (!me) return <div className="phone"><Head title="Snacks" back={() => nav('/')} /><p className="banner">Your counter does not have the snacks shelf.</p></div>;
+  const q = `?loc=${me.loc}`;
+  const card = (icon: string, name: string, sub: string, chip: string | null, cls: string, go: string, danger = false) => (
+    <button className="countercard" onClick={() => nav(go)} style={danger ? { borderColor: 'var(--bad)', background: 'var(--bad-bg)' } : undefined}>
+      <Icon name={icon} size={26} stroke={1.6} />
+      <span style={{ flex: 1, textAlign: 'left' }}><span className="name" style={{ display: 'block', fontSize: 16 }}>{name}</span><span className="small muted">{sub}</span></span>
+      {chip && <span className={'chip ' + cls}>{chip}</span>}
+    </button>
+  );
+  return (
+    <div className="phone" style={{ display: 'grid', gap: 12 }}>
+      <Head title="Snacks" back={() => nav('/')} />
+      <p className="small muted" style={{ margin: 0 }}>{me.name}</p>
+      {me.open_gaps > 0 && card('box', "Yesterday's snacks did not match", 'Tell us what happened to them. Do this first.', `${me.open_gaps} to answer`, 'late', `/snacks-gaps${q}`, true)}
+      {card('inbox', 'Snacks received', 'Add each time the kitchen sends snacks', me.received ? `${me.received} entries today` : 'None yet', 'done', `/snacks-received${q}`)}
+      {card('calbars', 'Snacks closing count', 'Count what is left on the counter', me.closed ? 'Sent' : 'Tonight', me.closed ? 'done' : 'due', `/snacks-closing${q}`)}
+      {me.open_gaps > 0 && <p className="small muted" style={{ margin: 0 }}>New snacks received can be added again once yesterday's mismatches are answered.</p>}
+    </div>
+  );
+}
+
 // Each time the kitchen sends snacks, the counter adds them here.
 export function SnacksReceive() {
   const nav = useNavigate(); const toast = useToast(); const loc = useLoc();
   const [d, setD] = useState<SList | null>(null);
   const [q, setQ] = useState<Record<number, number>>({});
+  const [find, setFind] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { if (!loc) return; const { data, error } = await supabase.rpc('snack_list', { p_loc: loc }); if (error) { toast(errText(error)); return; } setD(data as SList); }, [loc, toast]);
   useEffect(() => { void load(); }, [load]);
@@ -56,16 +101,17 @@ export function SnacksReceive() {
     const { error } = await supabase.rpc('snack_receive', { p_loc: loc, p_lines: lines });
     setBusy(false);
     if (error) { toast(errText(error)); return; }
-    toast('Saved'); setQ({}); void load();
+    toast('Saved'); setQ({}); setFind(''); void load();
   }
   if (!d) return <div className="phone"><p className="muted">Loading…</p></div>;
   return (
     <div className="phone">
       <Head title="Snacks received" back={() => nav('/')} />
       {d.closed ? <p className="banner" style={{ background: '#E8F3EE' }}>Closing is already sent for today. Thank you.</p> : <>
-        <p className="small muted">Tap + for each snack the kitchen sent. Press Save. You can do this many times in the day.</p>
-        <div className="card"><Grouped items={d.items} row={(i) => <Stepper v={q[i.id] ?? 0} set={(n) => setQ({ ...q, [i.id]: n })} by={10} />} /></div>
-        <button className="btn primary" disabled={busy || !lines.length} onClick={() => void save()}>Save what came</button>
+        <p className="small muted">Tap + for each snack the kitchen sent, or search for one. Press Save. You can do this many times in the day.</p>
+        <SearchBox q={find} set={setFind} />
+        <div className="card"><Grouped search={find} items={d.items} row={(i) => <Stepper v={q[i.id] ?? 0} set={(n) => setQ({ ...q, [i.id]: n })} by={1} />} /></div>
+        <button className="btn primary" disabled={busy || !lines.length} onClick={() => void save()}>Save what came{lines.length ? ` (${lines.length} ${lines.length === 1 ? 'snack' : 'snacks'})` : ''}</button>
       </>}
       <div className="card"><b>Today so far</b>
         {d.log.length === 0 ? <p className="small muted" style={{ margin: '6px 0 0' }}>Nothing yet.</p> : <div className="small" style={{ display: 'grid', gap: 4, marginTop: 6 }}>{d.log.map((l) => <span key={l.at}>{tm(l.at)} · {l.lines}</span>)}</div>}
@@ -79,6 +125,7 @@ export function SnacksClose() {
   const nav = useNavigate(); const toast = useToast(); const loc = useLoc();
   const [d, setD] = useState<SList | null>(null);
   const [v, setV] = useState<Record<number, number>>({});
+  const [find, setFind] = useState('');
   const [busy, setBusy] = useState(false); const [sent, setSent] = useState(false);
   useEffect(() => { if (!loc) return; void supabase.rpc('snack_list', { p_loc: loc }).then(({ data, error }) => { if (error) { toast(errText(error)); return; } setD(data as SList); }); }, [loc, toast]);
   async function send() {
@@ -99,8 +146,9 @@ export function SnacksClose() {
   return (
     <div className="phone">
       <Head title="Snacks closing count" back={() => nav('/')} />
-      <p className="small muted">Count what is left on the counter now. Leave 0 if none.</p>
-      <div className="card"><Grouped items={d.items} row={(i) => <Stepper v={v[i.id] ?? 0} set={(n) => setV({ ...v, [i.id]: n })} by={1} />} /></div>
+      <p className="small muted">Count what is left on the counter now. Leave 0 if none. You can search for one snack.</p>
+      <SearchBox q={find} set={setFind} />
+      <div className="card"><Grouped search={find} items={d.items} row={(i) => <Stepper v={v[i.id] ?? 0} set={(n) => setV({ ...v, [i.id]: n })} by={1} />} /></div>
       <button className="btn primary" disabled={busy} onClick={() => void send()}>Send closing count</button>
     </div>
   );
