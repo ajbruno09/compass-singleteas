@@ -1,5 +1,6 @@
 import { EveningCard } from './Evening';
 import type { SnackHome } from './Snacks';
+import type { HbHome } from './HotBrew';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -29,6 +30,9 @@ export function StaffHome() {
   const [gasDuty, setGasDuty] = useState(false);
   const [coalDuty, setCoalDuty] = useState(false);
   const [snack, setSnack] = useState<SnackHome[]>([]);
+  const [hb, setHb] = useState<HbHome[]>([]);
+  const loadHb = () => { void supabase.rpc('hb_home').then(({ data }) => setHb(Array.isArray(data) ? (data as HbHome[]) : [])); };
+  useEffect(() => { if (profile) loadHb(); }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!profile) return; void supabase.rpc('snack_home').then(({ data }) => setSnack(Array.isArray(data) ? (data as SnackHome[]) : [])); }, [profile]);
   const [posDuty, setPosDuty] = useState(false);
   const [openDuty, setOpenDuty] = useState(false);
@@ -131,6 +135,15 @@ export function StaffHome() {
 
       {myLocations.filter((l) => l.kind === 'department' && !l.personal).map((l) => <EveningCard key={l.id} loc={l.id} name={myLocations.length > 1 ? l.name : undefined} />)}
 
+      {hb.filter((x) => x.carry.length > 0 && !x.checked).map((x) => (
+        <div key={x.loc} className="card stack" style={{ gap: 8, borderColor: '#1B6B4F', background: '#E8F3EE' }}>
+          <b>Left from last night{hb.length > 1 ? ` · ${x.name}` : ''}</b>
+          <p className="small muted" style={{ margin: 0 }}>Use these first today. Check they are still good.</p>
+          {x.carry.map((c) => <div key={c.id} className="row" style={{ justifyContent: 'space-between' }}><span>{c.name}</span><b>{c.unit === 'g' ? Math.round(c.qty) : Math.round(c.qty * 10) / 10} {c.unit}</b></div>)}
+          <button className="btn primary" onClick={() => { void supabase.rpc('hb_check_carry', { p_loc: x.loc, p_spoiled: {} }).then(() => loadHb()); }}>They are fine, I will use them</button>
+          <button className="btn secondary" onClick={() => nav(`/hotbrew-spoiled?loc=${x.loc}`)}>Some of it is spoiled</button>
+        </div>))}
+
       <div className="hsec">To do</div>
       {myLocations.length === 0 && <p className="banner warn">No counter has been given to you yet. Please tell Admin, so they can set it up.</p>}
       {myLocations.length > 0 && (() => {
@@ -152,6 +165,7 @@ export function StaffHome() {
         if (openDuty) rows.push({ k: 'pet', e: 'coin', label: 'Petty cash received', cls: floatWait ? 'late' : 'due', go: () => nav('/petty-received'), chip: floatWait ? 'Waiting for you' : 'Morning float', sub: 'Count the cash Devid issues and accept it' });
         if (gasDuty) rows.push({ k: 'gas', e: 'box', label: 'Weigh LPG', cls: 'due', go: () => nav('/gas-weigh'), chip: new Date().getHours() >= 3 && new Date().getHours() < 15 ? 'Morning' : 'Tonight', sub: 'Each cylinder, with a photo of the scale' });
         if (coalDuty) rows.push({ k: 'coal', e: 'box', label: 'Count the charcoal', cls: 'due', go: () => nav('/charcoal-count'), chip: 'Tonight', sub: 'Bags left in the ground floor store' });
+        if (hb.length) rows.push({ k: 'hb', e: 'box', label: 'Hot Brew leftovers', cls: hb.every((x) => x.closed) ? 'done' : 'due', go: () => nav(`/hotbrew-closing?loc=${(hb.find((x) => !x.closed) ?? hb[0]).loc}`), chip: hb.every((x) => x.closed) ? 'Sent' : 'Tonight', sub: 'Milk, coffee decoction, tea and ginger left at closing' });
         if (snack.length) {
           const gaps = snack[0].open_gaps;
           const sub = snack.length > 1 ? snack.map((x) => x.name).join(', ') : undefined;

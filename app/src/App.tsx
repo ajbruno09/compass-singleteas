@@ -13,6 +13,7 @@ import { Bills } from './pages/Bills';
 import { People } from './pages/People';
 import { SalesCredit } from './pages/SalesCredit';
 import { TeamPerformance } from './pages/TeamPerformance';
+import { HotBrewClose, HotBrewSpoiled, HotBrewAdmin } from './pages/HotBrew';
 import { SnacksMenu, SnacksReceive, SnacksClose, SnacksGaps, SnacksAdmin } from './pages/Snacks';
 import { WastageDay, EveningAdmin } from './pages/Evening';
 import { Wastage } from './pages/Wastage';
@@ -84,7 +85,7 @@ import { LockGate } from './components/BioLock';
 import { appsFor } from './lib/apps';
 
 const PAGES: Record<string, JSX.Element> = {
-  '/': <Dashboard />, '/messages': <MessagesPage />, '/indents': <Indents />, '/buying': <Buying />, '/items': <Items />, '/buying-setup': <BuyingSetup />, '/data-check': <DataCheck />, '/alert-log': <AlertLog />, '/keep-ready': <KeepReady />, '/store-levels': <StoreLevels />, '/menu': <MenuItems />, '/sales-credit': <SalesCredit />, '/team-performance': <TeamPerformance />, '/wastage': <Wastage />, '/evening': <EveningAdmin />, '/snacks': <SnacksAdmin />, '/rules': <Rules />, '/counters': <Counters />, '/shelves': <Shelves />, '/price-check': <PriceCheck />, '/bill-spend': <BillSpend />, '/team-usage': <TeamUsage />, '/counter-sales': <CounterSales />, '/reasons': <IndentReasons />, '/scorecard': <Scorecard />, '/schedules': <Schedules />, '/notices': <Notices />, '/stock': <OpeningStock />, '/upload': <Upload />, '/recipes': <Recipes />, '/production': <Production />, '/gas': <Gas />, '/gas-weigh': <GasWeigh />, '/lpg': <Lpg />, '/charcoal-count': <CharcoalCount />, '/photos': <Photos />, '/inventory': <Inventory />, '/maintenance': <Maintenance />, '/maint-requests': <MaintRequests />, '/receive': <Receive />, '/issue': <Issue />, '/sos': <SosPage />, '/stockview': <StockView />, '/counts': <Counts />, '/count-frequency': <CountFrequency />, '/vendors': <Vendors />, '/bills': <Bills />, '/people': <People />, '/sales': <SalesEntry />, '/closing-reports': <ClosingReports />, '/petty-cash': <PettyCash />, '/pos-dashboard': <PosDashboard />, '/outstanding-bills': <OutstandingBills />, '/closing-wizard': <ClosingWizard />
+  '/': <Dashboard />, '/messages': <MessagesPage />, '/indents': <Indents />, '/buying': <Buying />, '/items': <Items />, '/buying-setup': <BuyingSetup />, '/data-check': <DataCheck />, '/alert-log': <AlertLog />, '/keep-ready': <KeepReady />, '/store-levels': <StoreLevels />, '/menu': <MenuItems />, '/sales-credit': <SalesCredit />, '/team-performance': <TeamPerformance />, '/wastage': <Wastage />, '/evening': <EveningAdmin />, '/snacks': <SnacksAdmin />, '/hotbrew': <HotBrewAdmin />, '/rules': <Rules />, '/counters': <Counters />, '/shelves': <Shelves />, '/price-check': <PriceCheck />, '/bill-spend': <BillSpend />, '/team-usage': <TeamUsage />, '/counter-sales': <CounterSales />, '/reasons': <IndentReasons />, '/scorecard': <Scorecard />, '/schedules': <Schedules />, '/notices': <Notices />, '/stock': <OpeningStock />, '/upload': <Upload />, '/recipes': <Recipes />, '/production': <Production />, '/gas': <Gas />, '/gas-weigh': <GasWeigh />, '/lpg': <Lpg />, '/charcoal-count': <CharcoalCount />, '/photos': <Photos />, '/inventory': <Inventory />, '/maintenance': <Maintenance />, '/maint-requests': <MaintRequests />, '/receive': <Receive />, '/issue': <Issue />, '/sos': <SosPage />, '/stockview': <StockView />, '/counts': <Counts />, '/count-frequency': <CountFrequency />, '/vendors': <Vendors />, '/bills': <Bills />, '/people': <People />, '/sales': <SalesEntry />, '/closing-reports': <ClosingReports />, '/petty-cash': <PettyCash />, '/pos-dashboard': <PosDashboard />, '/outstanding-bills': <OutstandingBills />, '/closing-wizard': <ClosingWizard />
 };
 
 // After signing in, people with more than one app choose which to open. Once per visit.
@@ -185,6 +186,8 @@ function Gate() {
         <Route path="/lpg" element={<Lpg />} />
         <Route path="/maintenance" element={<MaintStaff />} />
         <Route path="/mine" element={<MyCompass />} />
+        <Route path="/hotbrew-closing" element={<HotBrewClose />} />
+        <Route path="/hotbrew-spoiled" element={<HotBrewSpoiled />} />
         <Route path="/snacks-home" element={<SnacksMenu />} />
         <Route path="/snacks-received" element={<SnacksReceive />} />
         <Route path="/snacks-closing" element={<SnacksClose />} />
