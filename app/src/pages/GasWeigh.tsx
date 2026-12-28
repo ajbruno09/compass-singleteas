@@ -21,7 +21,7 @@ export function GasWeigh() {
   const [cur, setCur] = useState<ToWeigh | null>(null);
   const [fix, setFix] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [photo, setPhoto] = useState<{ path: string; kg: number | null } | null>(null);
+  const [photo, setPhoto] = useState<{ path: string; kg: number | null; sure: boolean } | null>(null);
   const [fails, setFails] = useState(0);
   const [typed, setTyped] = useState('');
   const [res, setRes] = useState<{ row: ToWeigh; r: Res } | null>(null);
@@ -47,7 +47,7 @@ export function GasWeigh() {
       const b = await shrinkPhoto(f);
       const p = await readScale(cur.code, b);
       setLastPath(p.path);
-      if (p.kg == null) { setFails((n) => n + 1); setPhoto(null); setMsg('The photo is not clear enough to read. Hold the phone steady, make sure the display is lit, and take it again.'); }
+      if (p.kg == null) { setFails((n) => n + 1); setPhoto(null); setMsg('The photo is not clear enough to read. Switch on the flash if it is dark, hold the phone straight above the display, and keep it steady. Or type the number below.'); }
       else setPhoto(p);
     } catch (e) { toast(errText(e)); }
     setBusy(false);
@@ -107,9 +107,9 @@ export function GasWeigh() {
             <input type="file" accept="image/*" capture="environment" hidden disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
           {msg && <p className="small" style={{ margin: 0, color: 'var(--warn)' }}>{msg}</p>}
-          {fails >= 3 && !photo && (
+          {fails >= 1 && !photo && (
             <div style={{ display: 'grid', gap: 6 }}>
-              <p className="small muted" style={{ margin: 0 }}>Still cannot be read. Type the number you see on the scale. The Admin will see it was typed.</p>
+              <p className="small muted" style={{ margin: 0 }}>Type the number you see on the scale. The Admin will see it was typed.</p>
               <input className="gs-in" inputMode="decimal" placeholder="Weight on the scale (kg)" value={typed} onChange={(e) => setTyped(e.target.value)} />
               <button className="btn" disabled={busy} onClick={() => void typedSave()}>Save the typed number</button>
             </div>
@@ -120,6 +120,7 @@ export function GasWeigh() {
             <div className="mcsheet" style={{ textAlign: 'center', display: 'grid', gap: 10 }}>
               <p className="label">Check the reading</p>
               <p style={{ margin: 0 }}>Is this the number on the scale?</p>
+              {!photo.sure && <p className="small" style={{ margin: 0, color: 'var(--warn)' }}>The photo was a little blurry. Look at every digit on the scale before you say yes.</p>}
               <div style={{ font: '700 44px/48px var(--font)' }}>{photo.kg.toFixed(photo.kg % 1 === 0 ? 0 : 2).replace(/(\.\d)0$/, '$1')} kg</div>
               <button className="btn primary" disabled={busy} onClick={() => void save(photo.kg as number, photo.path, photo.kg)}>Yes, that is right</button>
               <button className="btn" disabled={busy} onClick={() => { setPhoto(null); setFails((n) => n + 1); }}>No, take the photo again</button>

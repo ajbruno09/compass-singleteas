@@ -10,13 +10,13 @@ export function Sheet({ children, onClose }: { children: React.ReactNode; onClos
   return <div className="mcsheetbg" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}><div className="mcsheet">{children}</div></div>;
 }
 
-// ---------- Reading the scale: photo, "is this right?", typing only after 3 unclear photos ----------
+// ---------- Reading the scale: photo, "is this right?", typing allowed after the first unclear photo ----------
 export function ScaleReader({ code, onRead, hint, max, bucket, noType }: { code: string; onRead: (r: { kg: number; path: string; typed: boolean }) => void; hint?: string; max?: number; bucket?: string; noType?: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [fails, setFails] = useState(0);
   const [msg, setMsg] = useState('');
-  const [ask, setAsk] = useState<{ kg: number; path: string } | null>(null);
+  const [ask, setAsk] = useState<{ kg: number; path: string; sure: boolean } | null>(null);
   const [lastPath, setLastPath] = useState('');
   const [typed, setTyped] = useState('');
   async function onFile(f: File | undefined) {
@@ -25,8 +25,8 @@ export function ScaleReader({ code, onRead, hint, max, bucket, noType }: { code:
     try {
       const p = await readScale(code, await shrinkPhoto(f), max, bucket);
       setLastPath(p.path);
-      if (p.kg == null) { setFails((n) => n + 1); setMsg('The photo is not clear enough to read. Hold the phone steady, get the whole display in the picture, and take it again.'); }
-      else setAsk({ kg: p.kg, path: p.path });
+      if (p.kg == null) { setFails((n) => n + 1); setMsg('The photo is not clear enough to read. Switch on the flash if it is dark, hold the phone straight above the display, and keep it steady. Or type the weight below.'); }
+      else setAsk({ kg: p.kg, path: p.path, sure: p.sure });
     } catch (e) { toast(errText(e)); }
     setBusy(false);
   }
@@ -38,9 +38,9 @@ export function ScaleReader({ code, onRead, hint, max, bucket, noType }: { code:
         <input type="file" accept="image/*" capture="environment" hidden disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
       {msg && <p className="small" style={{ margin: 0, color: 'var(--warn)' }}>{msg}</p>}
-      {!noType && fails >= 3 && lastPath && (
+      {!noType && fails >= 1 && lastPath && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <p className="small muted" style={{ margin: 0 }}>The photo could not be read {fails} times. You can type the weight you see on the scale. The Admin will see it was typed.</p>
+          <p className="small muted" style={{ margin: 0 }}>You can type the weight you see on the scale. The Admin will see it was typed.</p>
           <input className="gs-in" inputMode="decimal" placeholder="Weight on the scale (kg)" value={typed} onChange={(e) => setTyped(e.target.value)} />
           <button className="gs-btn" disabled={!(parseFloat(typed) > 0)} onClick={() => onRead({ kg: parseFloat(typed), path: lastPath, typed: true })}>Use the typed weight</button>
         </div>
@@ -50,6 +50,7 @@ export function ScaleReader({ code, onRead, hint, max, bucket, noType }: { code:
           <p className="label">Check the reading</p>
           <p style={{ margin: 0 }}>Is this the number on the scale?</p>
           <div style={{ font: '700 36px/40px var(--font)' }}>{ask.kg.toFixed(2)} kg</div>
+          {!ask.sure && <p className="small" style={{ margin: 0, color: 'var(--warn)' }}>The photo was a little blurry. Look at every digit on the scale before you say yes.</p>}
           <button className="gs-btn gs-p" onClick={() => { const a = ask; setAsk(null); onRead({ kg: a.kg, path: a.path, typed: false }); }}>Yes, that is right</button>
           <button className="gs-btn" onClick={() => setAsk(null)}>No, take the photo again</button>
         </Sheet>
