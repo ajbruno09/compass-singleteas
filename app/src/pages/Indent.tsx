@@ -105,7 +105,7 @@ export function IndentPage() {
     for (const i of raw) { const f = packFactor(i); if (f) fac[i.id] = f; }
     facRef.current = fac;
     const dv = (id: number, n: number) => (fac[id] ? round3(n / fac[id]) : n);
-    setItems(raw.map((i) => (fac[i.id] ? { ...i, unit: i.show_as as string, quick_amounts: [1, 2, 3, 4, 5] } : i)));
+    setItems(raw.map((i) => (fac[i.id] ? { ...i, unit: i.show_as as string, quick_amounts: i.id === 658 ? [1, 2, 3] : [1, 2, 3, 4, 5] } : i)));
     setGroups((gr.data as Group[]) ?? []);
     setUsual(Object.fromEntries(((us.data as Usual[]) ?? []).map((u) => [u.item_id, { ...u, usual: dv(u.item_id, Number(u.usual)), last_qty: dv(u.item_id, Number(u.last_qty)) }])));
     setRem((win.data as Reminders) ?? {});
