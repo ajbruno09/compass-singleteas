@@ -4,10 +4,11 @@ import { errText } from '../lib/format';
 import { useToast } from '../components/Toast';
 import '../wastage-master.css';
 
-interface WItem { id: number; name: string; src: 'made' | 'stock'; item_id: number; unit: string; cost: number | null; counters: number[]; on: boolean }
+interface WItem { id: number | null; name: string; src: 'made' | 'stock'; item_id: number; unit: string; cost: number | null; counters: number[]; on: boolean }
+interface Auto { item_id: number; name: string; unit: string; counters: number[] }
 interface Counter { id: number; name: string }
 interface StockItem { id: number; name: string; unit: string }
-interface Draft { id: number | null; src: 'made' | 'stock'; name: string; item: StockItem | null; unit: string; cost: string; counters: number[] }
+interface Draft { fixed?: boolean; id: number | null; src: 'made' | 'stock'; name: string; item: StockItem | null; unit: string; cost: string; counters: number[] }
 
 const UNITS = ['kg', 'L', 'g', 'pcs'];
 
@@ -15,6 +16,7 @@ export function WastageMaster() {
   const toast = useToast();
   const [items, setItems] = useState<WItem[] | null>(null);
   const [counters, setCounters] = useState<Counter[]>([]);
+  const [auto, setAuto] = useState<Auto[]>([]);
   const [stock, setStock] = useState<StockItem[]>([]);
   const [tab, setTab] = useState<number | 0>(0);
   const [q, setQ] = useState('');
@@ -24,23 +26,30 @@ export function WastageMaster() {
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('wm_list');
     if (error) { toast(errText(error)); return; }
-    const x = data as { items: WItem[]; counters: Counter[] };
-    setItems(x.items); setCounters(x.counters);
+    const x = data as { items: WItem[]; counters: Counter[]; auto: Auto[] };
+    setItems(x.items); setCounters(x.counters); setAuto(x.auto);
   }, [toast]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void supabase.from('items').select('id, name, unit').eq('active', true).order('name').limit(2000).then(({ data }) => setStock((data as StockItem[]) ?? [])); }, []);
 
   const cname = (id: number) => counters.find((c) => c.id === id)?.name ?? '';
-  const list = useMemo(() => (items ?? []).filter((i) => (tab === 0 || i.counters.includes(tab)) && (!q || i.name.toLowerCase().includes(q.toLowerCase()))), [items, tab, q]);
+  const all = useMemo<WItem[]>(() => [...(items ?? []), ...auto.map((a) => ({ id: null, name: a.name, src: 'stock' as const, item_id: a.item_id, unit: a.unit, cost: null, counters: a.counters, on: true }))], [items, auto]);
+  const list = useMemo(() => all.filter((i) => (tab === 0 || i.counters.includes(tab)) && (!q || i.name.toLowerCase().includes(q.toLowerCase()))), [all, tab, q]);
 
   async function flip(i: WItem) {
-    const { error } = await supabase.rpc('wm_toggle', { p_id: i.id, p_on: !i.on });
+    let id = i.id;
+    if (id == null) {
+      const r = await supabase.rpc('wm_save', { p_id: null, p_name: i.name, p_src: 'stock', p_item: i.item_id, p_unit: i.unit, p_cost: null, p_counters: i.counters });
+      if (r.error) { toast(errText(r.error)); return; }
+      id = r.data as number;
+    }
+    const { error } = await supabase.rpc('wm_toggle', { p_id: id, p_on: !i.on });
     if (error) { toast(errText(error)); return; }
     toast(i.on ? `${i.name} is off, staff will not see it` : `${i.name} is on`); void load();
   }
 
   function open(i?: WItem) {
-    if (i) setD({ id: i.id, src: i.src, name: i.name, item: i.src === 'stock' ? { id: i.item_id, name: i.name, unit: i.unit } : null, unit: i.unit, cost: i.cost != null ? String(i.cost) : '', counters: [...i.counters] });
+    if (i) setD({ fixed: i.src === 'stock', id: i.id, src: i.src, name: i.name, item: i.src === 'stock' ? { id: i.item_id, name: i.name, unit: i.unit } : null, unit: i.unit, cost: i.cost != null ? String(i.cost) : '', counters: [...i.counters] });
     else setD({ id: null, src: 'made', name: '', item: null, unit: 'kg', cost: '', counters: tab ? [tab] : [] });
   }
 
@@ -72,7 +81,7 @@ export function WastageMaster() {
         <div>
           {list.length === 0 && <div className="wm-sub" style={{ padding: '14px 0' }}>No item here yet. Tap Add wastage item.</div>}
           {list.map((i) => (
-            <div key={i.id} className={'wm-row' + (i.on ? '' : ' wm-off')}>
+            <div key={i.id ?? 'a' + i.item_id} className={'wm-row' + (i.on ? '' : ' wm-off')}>
               <div onClick={() => open(i)} style={{ cursor: 'pointer' }}>
                 <div className="wm-name">{i.name}</div>
                 <div className="wm-sub">{i.src === 'made' ? 'Made here' : 'From store stock'} · {i.unit} · {i.src === 'made' ? `Rs ${i.cost} per ${i.unit}` : 'cost from store price'}</div>
@@ -87,15 +96,15 @@ export function WastageMaster() {
       {d && (
         <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setD(null); }}>
           <div className="sheet">
-            <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>{d.id ? 'Edit item' : 'Add wastage item'}</h2><button className="btn quiet" onClick={() => setD(null)}>Close</button></div>
+            <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>{d.fixed || d.id ? 'Edit item' : 'Add wastage item'}</h2><button className="btn quiet" onClick={() => setD(null)}>Close</button></div>
             <div style={{ display: 'grid', gap: 14 }}>
-              {!d.id && <div className="field"><span>Where does it come from?</span><div className="seg"><button aria-pressed={d.src === 'stock'} onClick={() => setD({ ...d, src: 'stock', name: '', item: null })}>From store stock</button><button aria-pressed={d.src === 'made'} onClick={() => setD({ ...d, src: 'made', name: '', item: null })}>Made here</button></div></div>}
+              {!d.fixed && !d.id && <div className="field"><span>Where does it come from?</span><div className="seg"><button aria-pressed={d.src === 'stock'} onClick={() => setD({ ...d, src: 'stock', name: '', item: null })}>From store stock</button><button aria-pressed={d.src === 'made'} onClick={() => setD({ ...d, src: 'made', name: '', item: null })}>Made here</button></div></div>}
               {d.src === 'made' ? (<>
                 <label className="field"><span>Name</span><input value={d.name} placeholder="For example Chicken Gravy" onChange={(e) => setD({ ...d, name: e.target.value })} /></label>
                 <div className="wm-two">
                   <div className="field"><span>Counted in</span><div className="seg">{UNITS.map((u) => <button key={u} aria-pressed={d.unit === u} onClick={() => setD({ ...d, unit: u })}>{u}</button>)}</div></div>
                   <label className="field"><span>Cost per {d.unit} (Rs)</span><input inputMode="decimal" value={d.cost} placeholder="0" onChange={(e) => setD({ ...d, cost: e.target.value })} /></label>
-                </div></>) : d.id ? (<div><b>{d.name}</b><div className="wm-sub">Cost comes from the store price.</div></div>) : (<>
+                </div></>) : d.fixed ? (<div><b>{d.name}</b><div className="wm-sub">Cost comes from the store price.</div></div>) : (<>
                 <label className="field"><span>Pick the store item</span><input value={d.item ? d.item.name : d.name} placeholder="Search a store item" onChange={(e) => setD({ ...d, item: null, name: e.target.value })} /></label>
                 {sugg.length > 0 && <div className="wm-sugg">{sugg.map((s) => <button key={s.id} onClick={() => setD({ ...d, item: s, name: s.name })}>{s.name} <span className="wm-sub">{s.unit}</span></button>)}</div>}
                 <div className="wm-sub">Cost comes from the store price, nothing to type.</div></>)}
