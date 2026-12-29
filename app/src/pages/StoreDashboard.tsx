@@ -7,6 +7,7 @@ import { AlertsPanel } from '../components/AlertsPanel';
 import { Sheet } from '../components/Sheet';
 import { useHealth } from '../components/StoreCheck';
 import '../store-dash.css';
+import '../counter-buttons.css';
 
 interface Dash {
   low_n: number; low: { name: string; unit: string; qty: number; par: number }[]; levels: number;
@@ -38,6 +39,8 @@ export function StoreDashboard() {
   const [t, setT] = useState<Today | null>(null);
   const [c, setC] = useState<Card | null>(null);
   const [sheet, setSheet] = useState<'ok' | 'short' | 'over' | null>(null);
+  const [wToday, setWToday] = useState<number | null>(null);
+  useEffect(() => { void supabase.rpc('store_wastage_today').then(({ data }) => setWToday(Array.isArray(data) ? data.length : null)); }, []);
   const load = useCallback(async () => {
     const [a, b, e] = await Promise.all([supabase.rpc('store_dash'), supabase.rpc('store_today'), supabase.rpc('store_scorecard')]);
     if (a.data) setD(a.data as Dash); if (b.data) setT(b.data as Today); if (e.data) setC(e.data as Card);
@@ -123,6 +126,8 @@ export function StoreDashboard() {
             <Link key={b.l} to={b.to}><div className="sd-l">{b.l}</div><div className={`sd-v sd-num ${b.cls}`}>{b.v}</div><div className="sd-d">{b.s}</div></Link>
           ))}
         </div></section>
+
+      <Link to="/store-wastage" className="bigbtn" style={{ textDecoration: 'none', margin: '10px 0' }}><span style={{ fontSize: 30 }}>🗑️</span><span><span className="t">Store wastage</span><span className="s">Expired, spoiled or thrown away? Record it in 20 seconds.</span></span><span className="dot calm">Today: {wToday ?? 0}</span></Link>
 
       <div className="sd-cheer"><b>{msg}</b>{wins.length > 0 && <div className="sd-wins">{wins.map((w) => <span key={w}>{w}</span>)}</div>}</div>
 

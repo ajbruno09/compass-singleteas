@@ -6,6 +6,7 @@ import { errText } from '../lib/format';
 import { useToast } from '../components/Toast';
 import { Icon } from '../components/Icon';
 import { getCounter } from '../components/StaffNav';
+import '../counter-buttons.css';
 
 interface HItem { id: number; name: string; unit: string; step: number; hint: string; kind: 'carry' | 'tea' }
 interface Carry { id: number; name: string; unit: string; step: number; qty: number; left: number }
@@ -131,6 +132,33 @@ interface Adm { counters: { id: number; name: string; on: boolean }[]; cost_dec:
   nights: { date: string; loc: string; rows: { id: number; qty: number; action: string }[]; spoiled: { id: number; qty: number }[]; value: number }[] }
 
 // Owner: which counters have the leftovers closing, what the leftovers cost, and the last 7 nights.
+export function HotBrewMenu() {
+  const nav = useNavigate();
+  const loc = useLoc();
+  const [home, setHome] = useState<HbHome[] | null>(null);
+  useEffect(() => { void supabase.rpc('hb_home').then(({ data }) => setHome(Array.isArray(data) ? (data as HbHome[]) : [])); }, []);
+  if (!home) return <div className="phone"><p className="muted">Loading…</p></div>;
+  const me = home.find((x) => x.loc === loc) ?? home[0];
+  if (!me) return <div className="phone"><Head title="Hot Brew leftovers" back={() => nav('/')} /><p className="banner">Your counter does not have the leftovers closing.</p></div>;
+  const q = `?loc=${me.loc}`;
+  const card = (icon: string, name: string, sub: string, go: string, danger = false, chip?: string) => (
+    <button className="mn-card" onClick={() => nav(go)} style={danger ? { borderColor: '#F1C2BC', background: 'var(--bad-bg)' } : undefined}>
+      <Icon name={icon} size={26} stroke={1.6} />
+      <span style={{ flex: 1, textAlign: 'left' }}><b>{name}</b><span className="s">{sub}</span></span>
+      {chip && <span className={'chip ' + (me.closed ? 'done' : 'due')}>{chip}</span>}
+    </button>
+  );
+  return (
+    <div className="phone" style={{ display: 'grid', gap: 12 }}>
+      <Head title="Hot Brew leftovers" back={() => nav('/')} />
+      <p className="small muted" style={{ margin: 0 }}>{me.name}</p>
+      {me.carry.length > 0 && !me.checked && card('box', "Check last night's leftovers", 'Is anything spoiled this morning?', `/hotbrew-spoiled${q}`, true)}
+      {card('calbars', "Tonight's leftovers", 'Milk, decoction, tea, ginger. Keep or throw away.', `/hotbrew-closing${q}`, false, me.closed ? 'Sent' : 'Tonight')}
+      {card('trash', 'Log wastage', 'Dropped, burnt or spoiled', '/wastage-log')}
+    </div>
+  );
+}
+
 export function HotBrewAdmin() {
   const toast = useToast();
   const [a, setA] = useState<Adm | null>(null);

@@ -14,6 +14,7 @@ import { AvatarButton } from '../components/AvatarButton';
 import { NoticeStack } from '../components/NoticeStack';
 import { getCounter } from '../components/StaffNav';
 import { MyCounter } from '../components/MyCounter';
+import '../counter-buttons.css';
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -34,6 +35,9 @@ export function StaffHome() {
   const loadHb = () => { void supabase.rpc('hb_home').then(({ data }) => setHb(Array.isArray(data) ? (data as HbHome[]) : [])); };
   useEffect(() => { if (profile) loadHb(); }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!profile) return; void supabase.rpc('snack_home').then(({ data }) => setSnack(Array.isArray(data) ? (data as SnackHome[]) : [])); }, [profile]);
+  const loc0 = getCounter(myLocations.map((l) => l.id));
+  const hbH = hb.find((x) => x.loc === loc0) ?? (snack.some((x) => x.loc === loc0) ? undefined : hb[0]);
+  const snH = hbH ? undefined : snack.find((x) => x.loc === loc0) ?? snack[0];
   const [posDuty, setPosDuty] = useState(false);
   const [openDuty, setOpenDuty] = useState(false);
   const [floatWait, setFloatWait] = useState(false);
@@ -123,6 +127,16 @@ export function StaffHome() {
 
       {!profile?.photo && <button className="banner warn" style={{ textAlign: 'left', width: '100%' }} onClick={() => nav('/profile')}>Please add your photo. Tap here.</button>}
       <StatusStrip />
+      {hbH && (() => { const done = hbH.closed && !(hbH.carry.length > 0 && !hbH.checked); return (
+        <button className={'bigbtn' + (done ? ' done' : '')} onClick={() => nav(`/hotbrew-menu?loc=${hbH.loc}`)}>
+          <Icon name="box" size={30} stroke={1.6} /><span style={{ flex: 1 }}><span className="t">Hot Brew leftovers</span><span className="s">Milk, coffee decoction, tea and ginger left at closing</span></span>
+          <span className={'dot' + (done ? ' calm' : '')}>{done ? 'Done ✓' : hbH.closed ? 'Check' : 'Tonight'}</span>
+        </button>); })()}
+      {snH && (() => { const done = snH.closed && snH.open_gaps === 0; return (
+        <button className={'bigbtn' + (done ? ' done' : '')} onClick={() => nav(`/snacks-home?loc=${snH.loc}`)}>
+          <Icon name="box" size={30} stroke={1.6} /><span style={{ flex: 1 }}><span className="t">Snacks</span><span className="s">Snacks received, closing count and yesterday's answers</span></span>
+          <span className={'dot' + (done ? ' calm' : '')}>{done ? 'Done ✓' : snH.open_gaps > 0 ? `${snH.open_gaps} to answer` : 'Tonight'}</span>
+        </button>); })()}
 
       {floatWait && (
         <button className="countercard" onClick={() => nav('/petty-received')} style={{ borderColor: '#1B6B4F', background: '#E8F3EE' }}>
@@ -186,12 +200,7 @@ export function StaffHome() {
         );
       })()}
 
-      {snack.length > 0 && (
-        <button className="countercard" onClick={() => nav(`/snacks-home?loc=${snack[0].loc}`)} style={{ minHeight: 64, borderColor: '#1B6B4F', background: '#E8F3EE' }}>
-          <Icon name="box" size={26} stroke={1.6} /><span style={{ flex: 1, textAlign: 'left' }}><span className="name" style={{ display: 'block', fontSize: 16 }}>Snacks</span><span className="small muted">{snack[0].open_gaps > 0 ? "Yesterday's snacks need an answer" : 'Received, closing count and mismatches'}</span></span>
-          {snack[0].open_gaps > 0 && <span className="chip late">{snack[0].open_gaps} to answer</span>}
-        </button>
-      )}
+      {(hbH || snH) && <button className="countercard" onClick={() => nav('/maintenance')} style={{ minHeight: 56 }}><Icon name="wrench" size={24} stroke={1.6} /><span style={{ flex: 1, textAlign: 'left' }}><span className="name" style={{ display: 'block', fontSize: 15 }}>Maintenance</span><span className="small muted">Report something that needs fixing</span></span></button>}
 
       {myLocations.length > 0 && (
         <button className="countercard" onClick={() => nav('/wastage-log')} style={{ minHeight: 64 }}>

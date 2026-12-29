@@ -31,6 +31,7 @@ export const NAV: NavItem[] = [
   { to: '/sos', label: 'SOS requests', icon: 'bell', roles: ['owner', 'manager', 'store'], group: 'Today' },
   { to: '/keep-ready', label: 'Keep ready', icon: 'layers', roles: ['owner', 'store'], group: 'Today' },
   { to: '/issue', label: 'Issue to counters', icon: 'box', roles: ['owner', 'store'], group: 'Today' },
+  { to: '/store-wastage', label: 'Store wastage', icon: 'trash', roles: ['owner', 'manager', 'store'], group: 'Today' },
   { to: '/stockview', label: 'Stock in hand', icon: 'layers', roles: ['owner', 'manager', 'store'], group: 'Stock' },
   { to: '/counts', label: 'Closing counts', icon: 'moon', roles: ['owner', 'manager', 'store'], group: 'Stock' },
   { to: '/count-frequency', label: 'Count frequency', icon: 'moon', roles: ['owner', 'manager', 'store'], group: 'Stock' },
