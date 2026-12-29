@@ -1,0 +1,20 @@
+.wm-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.wm-tabs::-webkit-scrollbar{display:none}
+.wm-tab{flex:none;border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:6px 12px;font:500 13px var(--font);color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.wm-tab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.wm-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.wm-row:last-child{border-bottom:0}
+.wm-name{font-weight:600;font-size:15px}
+.wm-sub{font-size:12.5px;color:var(--ink-3)}
+.wm-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.wm-c{font-size:11.5px;background:var(--brand-soft);color:var(--brand-deep);border-radius:999px;padding:2px 8px}
+.wm-off{opacity:.5}
+.wm-sw{width:46px;height:26px;border-radius:13px;background:#ccd;position:relative;cursor:pointer;flex:none;border:0;padding:0}.wm-sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}.wm-sw.on{background:#1B6A4D}.wm-sw.on::after{left:23px}
+.wm-pick{display:flex;gap:6px;flex-wrap:wrap}
+.wm-pick button{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:8px 12px;font:500 13.5px var(--font);cursor:pointer;color:var(--ink-2)}
+.wm-pick button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.wm-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wm-fab{position:sticky;bottom:12px;display:flex;justify-content:center}
+.wm-note{background:var(--info-bg);color:var(--info);border-radius:10px;padding:10px 12px;font-size:13px}
+.wm-sugg{border:1px solid var(--line);border-radius:10px;max-height:160px;overflow:auto}
+.wm-sugg button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:var(--surface);padding:10px 12px;font:500 14px var(--font);cursor:pointer}
+.wm-sugg button:last-child{border:0}

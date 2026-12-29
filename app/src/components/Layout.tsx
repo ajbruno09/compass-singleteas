@@ -68,6 +68,7 @@ export const NAV: NavItem[] = [
   { to: '/hotbrew', label: 'Hot Brew leftovers', icon: 'box', roles: ['owner', 'manager', 'store'], group: 'Stock' },
   { to: '/evening', label: 'Tonight\'s steps', icon: 'clock', roles: ['owner', 'manager', 'store'], group: 'Team' },
   { to: '/wastage', label: 'Wastage', icon: 'scale', roles: ['owner', 'manager', 'store', 'accounts'], group: 'Team' },
+  { to: '/wastage-master', label: 'Wastage master', icon: 'scale', roles: ['owner', 'manager', 'store'], group: 'Team' },
   { to: '/sales-credit', label: 'Sales credit', icon: 'scale', roles: ['owner'], group: 'Team' },
   { to: '/team-usage', label: 'Who uses Compass', icon: 'users', roles: ['owner'], group: 'Team' }
 ];
