@@ -1,3 +1,4 @@
+import { useQtyGuard } from '../components/QtyGuard';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -89,9 +90,15 @@ export function CountPage() {
   const done = items.filter((i) => saved[i.id]).length;
   const left = items.length - done;
 
+  const { guard, node: guardNode } = useQtyGuard();
   async function save(i: It, v: string) {
     if (!countId || v.trim() === '' || Number.isNaN(Number(v))) return;
-    const { error } = await supabase.rpc('save_count_line', { p_count_id: countId, p_item_id: i.id, p_qty: Number(v) / mult(i) });
+    let q = Number(v) / mult(i);
+    const ans = await guard([{ kind: 'qty', id: i.id, qty: q, mode: 'count', baseTyped: !i.pieceG && mult(i) === 1 }]);
+    if (!ans) return;
+    const o = ans['q:' + i.id];
+    if (o != null) { q = o; setVals((p) => ({ ...p, [i.id]: String(Math.round(o * mult(i) * 1000) / 1000) })); }
+    const { error } = await supabase.rpc('save_count_line', { p_count_id: countId, p_item_id: i.id, p_qty: q });
     if (error) setErr(errText(error)); else { setErr(''); setSaved((p) => ({ ...p, [i.id]: true })); }
   }
   async function later() {
@@ -149,6 +156,7 @@ export function CountPage() {
           <button className="btn primary" style={{ width: '100%', minHeight: 52 }} disabled={busy || left > 0 || items.length === 0} onClick={send}>{busy ? t('Sending…') : left > 0 ? `${left} ${t('still to count')}` : `${t('Send count')} (${done}/${items.length})`}</button>
           {left > 0 && <button className="btn secondary" style={{ width: '100%', minHeight: 44, marginTop: 6 }} disabled={busy} onClick={() => void later()}>Save and finish later ({done}/{items.length})</button>}
         </div></>}
+      {guardNode}
     </div>
   );
 }

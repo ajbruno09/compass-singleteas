@@ -6,6 +6,7 @@ import { useToast } from '../components/Toast';
 import { useSession } from '../lib/session';
 import { readBill, type BillRead, type BillLine } from '../lib/readBill';
 import { ApiCreditWarn } from '../components/ApiCredit';
+import { useQtyGuard } from '../components/QtyGuard';
 
 interface Item { id: number; name: string; unit: string; show_as?: string | null; purchase_factor?: number | null; pack_name?: string | null; count_unit?: string | null; pcs_per_portion?: number | null; last_cost?: number | null }
 // Chicken portions are for counters. The store receives those in kg.
@@ -329,6 +330,7 @@ function ReceiveSheet({ po, items, vendors, got, onClose, onDone, pcsOn, costKg 
   const noRate = ids.filter((id) => qtyOf(id) > 0 && !(rateOf(id) > 0));
   const totalNum = Number(amount) || 0;
 
+  const { guard, node: guardNode } = useQtyGuard();
   async function save() {
     setErr('');
     for (const id of needRate) if (ids.includes(id) && qtyOf(id) > 0 && !(rateOf(id) > 0)) return setErr(`Type the rate for ${items[id]?.name} from the bill.`);
@@ -347,6 +349,15 @@ function ReceiveSheet({ po, items, vendors, got, onClose, onDone, pcsOn, costKg 
     if (!lines.length) return setErr('Enter what arrived for at least one item.');
     if (!po && !vendor) return setErr('Choose the vendor.');
     if (!files.length && !later && !bulkVendor) return setErr('Add a photo of the bill, or choose Bill will come later.');
+    // Does anything look far too high? Ask before it reaches stock and prices.
+    const ans = await guard([
+      ...lines.map((l) => ({ kind: 'qty' as const, id: l.item_id, qty: l.qty, mode: 'buy' as const, baseTyped: !(rf(items[l.item_id] ?? ({} as Item)) && !items[l.item_id]?.count_unit) })),
+      ...ids.filter((id) => items[id] && qtyOf(id) > 0 && rateOf(id) > 0 && prevOf(id) != null).map((id) => { const it = items[id]; return { kind: 'rate' as const, id, rate: rateOf(id), prev: prevOf(id) as number, per: rf(it) && !it.count_unit ? it.show_as ?? it.unit : it.count_unit ? 'kg' : it.unit }; }),
+    ]);
+    if (!ans) return;
+    const rOv: Record<number, number> = {};
+    lines.forEach((l) => { const o = ans['q:' + l.item_id]; if (o != null) { l.qty = o; const it = items[l.item_id]; setVals((p) => ({ ...p, [l.item_id]: String(round3(o / ((it && !it.count_unit && rf(it)) || 1))) })); } });
+    ids.forEach((id) => { const o = ans['r:' + id]; if (o != null) { rOv[id] = o; setRates((p) => ({ ...p, [id]: String(o) })); } });
     setBusy(true);
     let paths: string[] = [];
     try { paths = await uploadBills(profile?.id ?? 'x', files); } catch (e) { setBusy(false); return setErr(errText(e)); }
@@ -360,7 +371,7 @@ function ReceiveSheet({ po, items, vendors, got, onClose, onDone, pcsOn, costKg 
     let priceFail = 0;
     const ref = (rg as { grn_number?: string } | null)?.grn_number ?? null;
     for (const id of ids) {
-      const r = rateOf(id), it = items[id]; if (!(r > 0) || !it || !(qtyOf(id) > 0)) continue;
+      const r = rOv[id] ?? rateOf(id), it = items[id]; if (!(r > 0) || !it || !(qtyOf(id) > 0)) continue;
       const pk = rf(it) && !it.count_unit ? rf(it) : 1;
       const { error: pe } = await supabase.rpc('set_item_price', { p_item: id, p_price: r, p_label: pk > 1 ? (it.show_as ?? it.unit) : it.unit, p_qty: pk, p_vendor: po ? po.vendor_id : vendor, p_date: billDate || null, p_source: 'bill', p_ref: ref });
       if (pe) priceFail++;
@@ -456,6 +467,7 @@ function ReceiveSheet({ po, items, vendors, got, onClose, onDone, pcsOn, costKg 
       <label className="field"><span>Bill date (optional)</span><input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} /></label>
       <label className="field"><span>Note (optional)</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
       {err && <p className="banner bad" role="alert">{err}</p>}
+      {guardNode}
     </Sheet>
   );
 }

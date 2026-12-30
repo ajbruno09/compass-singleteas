@@ -1,3 +1,4 @@
+import { useQtyGuard } from '../components/QtyGuard';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -46,15 +47,20 @@ export function HotBrewClose() {
   const [act, setAct] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false); const [sent, setSent] = useState(false);
   useEffect(() => { if (!loc) return; void supabase.rpc('hb_list', { p_loc: loc }).then(({ data, error }) => { if (error) { toast(errText(error)); return; } setD(data as { items: HItem[]; closed: boolean }); }); }, [loc, toast]);
+  const { guard, node: guardNode } = useQtyGuard();
   if (!d) return <div className="phone"><p className="muted">Loading…</p></div>;
   const actOf = (i: HItem) => act[i.id] ?? (i.kind === 'tea' ? 'throw' : 'keep');
   const wasted = d.items.filter((i) => (v[i.id] ?? 0) > 0 && actOf(i) === 'throw');
   const staff = d.items.filter((i) => (v[i.id] ?? 0) > 0 && actOf(i) === 'staff');
   async function send() {
     if (!d) return;
+    const ans = await guard(d.items.filter((i) => (v[i.id] ?? 0) > 0).map((i) => ({ kind: 'qty' as const, id: i.id, qty: v[i.id] ?? 0, mode: 'count' as const, baseTyped: true, name: i.name })));
+    if (!ans) return;
+    const nv = { ...v }; d.items.forEach((i) => { const o = ans['q:' + i.id]; if (o != null) nv[i.id] = o; });
+    if (Object.keys(ans).length) setV(nv);
     setBusy(true);
     const counts: Record<string, { qty: number; action: string }> = {};
-    d.items.forEach((i) => { counts[String(i.id)] = { qty: v[i.id] ?? 0, action: actOf(i) }; });
+    d.items.forEach((i) => { counts[String(i.id)] = { qty: nv[i.id] ?? 0, action: actOf(i) }; });
     const { error } = await supabase.rpc('hb_close', { p_loc: loc, p_counts: counts });
     setBusy(false);
     if (error) { toast(errText(error)); return; }
@@ -90,6 +96,7 @@ export function HotBrewClose() {
       {wasted.length > 0 && <p className="banner" style={{ background: '#E8F3EE' }}>✓ {wasted.map((i) => `${amt(v[i.id], i.unit)} ${short(i.name)}`).join(', ')} will be recorded as wastage for today with your name.</p>}
       {staff.length > 0 && <p className="banner" style={{ background: '#E8F3EE' }}>✓ {staff.map((i) => `${amt(v[i.id], i.unit)} ${short(i.name)}`).join(', ')} will be recorded as given to staff.</p>}
       <button className="btn primary" disabled={busy} onClick={() => void send()}>Send leftovers</button>
+      {guardNode}
     </div>
   );
 }

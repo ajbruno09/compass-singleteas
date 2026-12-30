@@ -7,6 +7,7 @@ import { qty as fmtQty, errText, packFactor, round3 } from '../lib/format';
 import { timeOf } from '../lib/ist';
 import { useToast } from '../components/Toast';
 import { ProdIssue } from '../components/ProdIssue';
+import { useQtyGuard } from '../components/QtyGuard';
 
 interface Item { id: number; name: string; unit: string; show_as?: string | null; purchase_factor?: number | null }
 interface IssueRow { id: string; issue_number: string; to_location_id: number; status: string; issued_at: string | null; for_date?: string | null; late_reason?: string | null; late_days?: number | null; issue_lines: { item_id: number; qty_issued: number; qty_received: number | null }[] }
@@ -93,10 +94,14 @@ export function Issue() {
   const matches = useMemo(() => find.trim().length < 2 ? [] : Object.values(items).filter((i) => i.name.toLowerCase().includes(find.toLowerCase()) && !ids.includes(i.id)).slice(0, 6), [find, items, ids]);
   const locName = (id: number) => locations.find((l) => l.id === id)?.name ?? '';
 
+  const { guard, node: guardNode } = useQtyGuard();
   async function send() {
     setErr('');
     const lines = Object.entries(vals).filter(([id, v]) => Number(id) !== 658 && Number(v) > 0).map(([id, v]) => ({ item_id: Number(id), qty: round3(Number(v) * (packFactor(items[Number(id)] ?? {}) || 1)) }));
     if (!lines.length) return setErr('Enter a quantity for at least one item.');
+    const ans = await guard(lines.map((l) => ({ kind: 'qty' as const, id: l.item_id, qty: l.qty, mode: 'issue' as const, baseTyped: !packFactor(items[l.item_id] ?? {}) })));
+    if (!ans) return;
+    lines.forEach((l) => { const o = ans['q:' + l.item_id]; if (o != null) { l.qty = o; setVals((p) => ({ ...p, [l.item_id]: String(round3(o / (packFactor(items[l.item_id] ?? {}) || 1))) })); } });
     const reason = [why, whyNote.trim()].filter(Boolean).join(': ');
     if (isLate && !reason) return setErr('This indent is for an earlier day. Please say why it is being issued late.');
     setBusy(true);
@@ -178,6 +183,7 @@ export function Issue() {
             {diff.length > 0 && <div className="small" style={{ marginTop: 6 }}>{diff.map((l) => `${items[l.item_id]?.name}: issued ${fmtQty(Number(l.qty_issued), items[l.item_id]?.unit)}, counter says ${fmtQty(Number(l.qty_received), items[l.item_id]?.unit)}`).join(' · ')}</div>}
           </div>; })}</div>
       )}
+      {guardNode}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { useQtyGuard } from '../components/QtyGuard';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -80,8 +81,13 @@ export function WastageLog({ store = false }: { store?: boolean } = {}) {
   const reset = () => { setTab('All'); setItem(null); setTxt(''); setDu(''); setHow(''); setScale(null); setReason(''); setPhoto(null); setQ(''); setDone(null); };
   const capture: 'scale' | 'typed' = scale && Math.abs(scale.base - base) < 0.0005 ? 'scale' : 'typed';
 
+  const { guard, node: guardNode } = useQtyGuard();
   async function send() {
     if (!item) return;
+    let qtyBase = base;
+    const ans = await guard([{ kind: 'qty', id: item.id, qty: base, mode: 'issue', baseTyped: true }]);
+    if (!ans) return;
+    if (ans['q:' + item.id] != null) { qtyBase = ans['q:' + item.id]; setQty(qtyBase / (factor[unitNow] ?? 1)); }
     setBusy(true);
     try {
       let path: string | null = scale?.path ?? null;
@@ -91,9 +97,9 @@ export function WastageLog({ store = false }: { store?: boolean } = {}) {
         const up = await supabase.storage.from('wastage-photos').upload(path, b, { contentType: 'image/jpeg', upsert: false });
         if (up.error) throw up.error;
       }
-      const { data, error } = await supabase.rpc('log_wastage', { p_location: loc, p_item: item.id, p_qty: base, p_reason: reason, p_photo: path, p_note: '', p_capture: capture });
+      const { data, error } = await supabase.rpc('log_wastage', { p_location: loc, p_item: item.id, p_qty: qtyBase, p_reason: reason, p_photo: path, p_note: '', p_capture: capture });
       if (error) throw error;
-      setDone({ name: item.name, value: Number((data as { value: number }).value), shown: showAmount(base) }); loadToday();
+      setDone({ name: item.name, value: Number((data as { value: number }).value), shown: showAmount(qtyBase) }); loadToday();
     } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   }
 
@@ -165,6 +171,7 @@ export function WastageLog({ store = false }: { store?: boolean } = {}) {
         {base > 0 && <p className="small muted">Worth about <b>{money(value)}</b>.{needPhoto && !hasPhoto ? ` A photo is needed when it is ${money(PHOTO_FROM)} or more.` : ''}</p>}
       </div>
       <button className="btn primary" style={{ minHeight: 52 }} disabled={!ok || busy} onClick={send}>{busy ? 'Sending…' : 'Send'}</button>
+      {guardNode}
     </div>
   );
 }

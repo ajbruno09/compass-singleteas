@@ -1,3 +1,4 @@
+import { useQtyGuard } from '../components/QtyGuard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -159,8 +160,21 @@ export function IndentPage() {
   const chosen = Object.keys(lines).length;
   const missingReason = items.filter((i) => flagged(i, lines[i.id]) && (!lines[i.id].reason || !accepted[i.id]));
 
+  const { guard, node: guardNode } = useQtyGuard();
   async function send(nothing = false) {
     if (!indent) return;
+    if (!nothing) {
+      // Does any amount look far too high? Ask before the indent goes to the store.
+      const chk = Object.entries(lines).filter(([id]) => Number(id) !== 658).map(([id, l]) => ({ kind: 'qty' as const, id: Number(id), qty: round3(l.qty * (facRef.current[Number(id)] ?? 1)), mode: 'issue' as const, baseTyped: !facRef.current[Number(id)] }));
+      const ans = await guard(chk);
+      if (!ans) return;
+      for (const c of chk) {
+        const o = ans['q:' + c.id]; if (o == null) continue;
+        window.clearTimeout(timers.current[c.id]);
+        setLines((cur) => cur[c.id] ? { ...cur, [c.id]: { ...cur[c.id], qty: o } } : cur);
+        await supabase.rpc('set_indent_line', { p_indent_id: indent.id, p_item_id: c.id, p_qty: o, p_reason: lines[c.id]?.reason ?? null, p_method: 'tap' });
+      }
+    }
     setBusy(true);
     // Make sure every pending change has reached the server first.
     await new Promise((r) => window.setTimeout(r, 700));
@@ -344,6 +358,7 @@ export function IndentPage() {
       {voice && <VoiceOrder items={items} label={label} onClose={() => setVoice(false)}
         onAdd={(ls) => { ls.forEach((l) => setQty(l.item, l.qty)); toast(t('Added {n} items by voice', { n: ls.length })); }} />}
 
+      {guardNode}
     </div>
   );
 }
